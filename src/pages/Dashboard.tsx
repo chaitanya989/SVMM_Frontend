@@ -1,48 +1,59 @@
-import { Button, Descriptions, Card } from 'antd'
-import { useAppDispatch, useAppSelector } from '@/app/hooks'
-import { logout } from '@/features/auth/authSlice'
-import { useNavigate } from 'react-router-dom'
+import { Card, Row, Col, Statistic } from 'antd'
+import { UserOutlined, DollarOutlined, GiftOutlined, DollarOutlined as ExpenseOutlined } from '@ant-design/icons'
+import { useAppSelector } from '@/app/hooks'
 
 export default function Dashboard() {
-  const dispatch = useAppDispatch()
-  const navigate = useNavigate()
   const { user } = useAppSelector((state) => state.auth)
 
-  const handleLogout = () => {
-    dispatch(logout())
-    navigate('/')
-  }
-
   return (
-    <div style={{ padding: '20px', maxWidth: '800px', margin: '0 auto' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
-        <h1>Dashboard</h1>
-        <Button type="primary" danger onClick={handleLogout}>
-          Logout
-        </Button>
-      </div>
+    <div>
+      <h1>Welcome, {user?.first_name}!</h1>
 
-      {user && (
-        <Card title="User Profile" style={{ marginTop: '20px' }}>
-          <Descriptions bordered column={1}>
-            <Descriptions.Item label="User ID">
-              {user.user_id}
-            </Descriptions.Item>
-            <Descriptions.Item label="First Name">
-              {user.first_name}
-            </Descriptions.Item>
-            <Descriptions.Item label="Last Name">
-              {user.last_name}
-            </Descriptions.Item>
-            <Descriptions.Item label="Email">
-              {user.email}
-            </Descriptions.Item>
-            <Descriptions.Item label="Role">
-              {user.role_name}
-            </Descriptions.Item>
-          </Descriptions>
-        </Card>
-      )}
+      <Card style={{ marginBottom: '24px' }}>
+        <p><strong>Email:</strong> {user?.email}</p>
+        <p><strong>Role:</strong> {user?.role_name}</p>
+        <p><strong>User ID:</strong> {user?.user_id}</p>
+      </Card>
+
+      <h2>Overview</h2>
+      <Row gutter={16}>
+        <Col xs={24} sm={12} lg={6}>
+          <Card>
+            <Statistic
+              title="Total Users"
+              value={0}
+              prefix={<UserOutlined />}
+            />
+          </Card>
+        </Col>
+        <Col xs={24} sm={12} lg={6}>
+          <Card>
+            <Statistic
+              title="Total Donations"
+              value={0}
+              prefix={<GiftOutlined />}
+            />
+          </Card>
+        </Col>
+        <Col xs={24} sm={12} lg={6}>
+          <Card>
+            <Statistic
+              title="Total Expenses"
+              value={0}
+              prefix={<ExpenseOutlined />}
+            />
+          </Card>
+        </Col>
+        <Col xs={24} sm={12} lg={6}>
+          <Card>
+            <Statistic
+              title="Active Categories"
+              value={0}
+              prefix={<DollarOutlined />}
+            />
+          </Card>
+        </Col>
+      </Row>
     </div>
   )
 }

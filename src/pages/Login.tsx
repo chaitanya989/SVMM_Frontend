@@ -1,16 +1,24 @@
 import { Form, Input, Button, message, Spin } from 'antd'
 import { useLoginMutation } from '@/services/api'
-import { useAppDispatch } from '@/app/hooks'
+import { useAppDispatch, useAppSelector } from '@/app/hooks'
 import { setCredentials } from '@/features/auth/authSlice'
 import { useNavigate } from 'react-router-dom'
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 
 export default function Login() {
   const [login, { isLoading }] = useLoginMutation()
   const dispatch = useAppDispatch()
   const navigate = useNavigate()
+  const { token } = useAppSelector((state) => state.auth)
   const [form] = Form.useForm()
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
+
+  // Redirect to dashboard if already authenticated
+  useEffect(() => {
+    if (token) {
+      navigate('/dashboard', { replace: true })
+    }
+  }, [token, navigate])
 
   const onFinish = async (values: any) => {
     try {
