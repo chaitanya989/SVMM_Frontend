@@ -9,12 +9,15 @@ export const api = createApi({
       query: (data) => ({ url: '/api/auth/login', method: 'POST', data })
     }),
     register: builder.mutation<any, any>({
-      query: (data) => ({ url: '/register', method: 'POST', data })
+      query: (data) => ({ url: '/api/auth/register', method: 'POST', data })
     }),
     profile: builder.query<any, void>({
-      query: () => ({ url: '/profile', method: 'GET' })
+      query: () => ({ url: '/api/auth/profile', method: 'GET' })
+    }),
+    logout: builder.mutation<any, void>({
+      query: () => ({ url: '/api/auth/logout', method: 'POST' })
     })
   })
 })
 
-export const { useLoginMutation, useRegisterMutation, useProfileQuery } = api
+export const { useLoginMutation, useRegisterMutation, useProfileQuery, useLogoutMutation } = api

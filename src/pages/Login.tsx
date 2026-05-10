@@ -1,29 +1,88 @@
-import { Form, Input, Button } from 'antd'
+import { Form, Input, Button, message, Spin } from 'antd'
 import { useLoginMutation } from '@/services/api'
 import { useAppDispatch } from '@/app/hooks'
 import { setCredentials } from '@/features/auth/authSlice'
 import { useNavigate } from 'react-router-dom'
+import { useState } from 'react'
 
 export default function Login() {
-  const [login] = useLoginMutation()
+  const [login, { isLoading }] = useLoginMutation()
   const dispatch = useAppDispatch()
   const navigate = useNavigate()
+  const [form] = Form.useForm()
+  const [errorMsg, setErrorMsg] = useState<string | null>(null)
 
   const onFinish = async (values: any) => {
-    const res = await login(values).unwrap()
-    dispatch(setCredentials(res))
-    navigate('/dashboard')
+    try {
+      setErrorMsg(null)
+      const res = await login(values).unwrap()
+
+      // Extract user and token from API response
+      // API response structure: { success, message, code, data: { user, token }, timestamp }
+      if (res.data && res.data.user && res.data.token) {
+        dispatch(setCredentials({
+          user: res.data.user,
+          token: res.data.token
+        }))
+        message.success('Login successful')
+        navigate('/dashboard')
+      } else {
+        setErrorMsg('Invalid response from server')
+      }
+    } catch (error: any) {
+      // Error response structure: { success, message, code, errors, timestamp }
+      const errorMessage = error?.data?.message || 'Login failed'
+      const errorCode = error?.data?.code
+
+      setErrorMsg(errorMessage)
+      message.error(`${errorMessage}${errorCode ? ` (Error Code: ${errorCode})` : ''}`)
+      form.resetFields(['password'])
+    }
   }
 
   return (
-    <Form onFinish={onFinish} style={{ maxWidth: 300, margin: 'auto' }}>
-      <Form.Item name="email" rules={[{ required: true }]}>
-        <Input placeholder="Email" />
-      </Form.Item>
-      <Form.Item name="password" rules={[{ required: true }]}>
-        <Input.Password placeholder="Password" />
-      </Form.Item>
-      <Button type="primary" htmlType="submit">Login</Button>
-    </Form>
+    <Spin spinning={isLoading}>
+      <Form
+        form={form}
+        onFinish={onFinish}
+        style={{ maxWidth: 400, margin: '50px auto' }}
+        layout="vertical"
+      >
+        {errorMsg && (
+          <div style={{
+            color: '#ff4d4f',
+            marginBottom: 16,
+            padding: '8px 12px',
+            backgroundColor: '#fff1f0',
+            borderRadius: '4px'
+          }}>
+            {errorMsg}
+          </div>
+        )}
+
+        <Form.Item
+          name="email"
+          label="Email"
+          rules={[
+            { required: true, message: 'Please enter your email' },
+            { type: 'email', message: 'Please enter a valid email' }
+          ]}
+        >
+          <Input placeholder="your@email.com" type="email" />
+        </Form.Item>
+
+        <Form.Item
+          name="password"
+          label="Password"
+          rules={[{ required: true, message: 'Please enter your password' }]}
+        >
+          <Input.Password placeholder="Password" />
+        </Form.Item>
+
+        <Button type="primary" htmlType="submit" block loading={isLoading}>
+          Login
+        </Button>
+      </Form>
+    </Spin>
   )
 }
