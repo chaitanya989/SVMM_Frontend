@@ -1,7 +1,16 @@
-import { Card, Table, Button, Space } from 'antd'
-import { PlusOutlined } from '@ant-design/icons'
+import { Card, Table } from 'antd'
+import { useGetPermissionsQuery } from '../services/api'
+
+interface Permission {
+  permission_id: number
+  permission_name: string
+  permission_description: string
+}
 
 export default function Permissions() {
+  const { data: permissionsData, isLoading } = useGetPermissionsQuery()
+  const permissions = permissionsData || []
+
   const columns = [
     {
       title: 'Permission ID',
@@ -10,39 +19,23 @@ export default function Permissions() {
     },
     {
       title: 'Name',
-      dataIndex: 'name',
-      key: 'name',
-    },
-    {
-      title: 'Resource',
-      dataIndex: 'resource',
-      key: 'resource',
+      dataIndex: 'permission_name',
+      key: 'permission_name',
     },
     {
       title: 'Description',
-      dataIndex: 'description',
-      key: 'description',
-    },
-    {
-      title: 'Action',
-      key: 'action',
-      render: () => (
-        <Space>
-          <Button type="primary" size="small">Edit</Button>
-          <Button danger size="small">Delete</Button>
-        </Space>
-      ),
+      dataIndex: 'permission_description',
+      key: 'permission_description',
     },
   ]
 
   return (
     <div>
-      <div style={{ marginBottom: '20px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+      <div style={{ marginBottom: '20px' }}>
         <h1>Permissions</h1>
-        <Button type="primary" icon={<PlusOutlined />}>Add Permission</Button>
       </div>
       <Card>
-        <Table columns={columns} dataSource={[]} />
+        <Table columns={columns} dataSource={permissions} loading={isLoading} rowKey="permission_id" />
       </Card>
     </div>
   )

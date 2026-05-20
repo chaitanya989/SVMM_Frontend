@@ -1,7 +1,78 @@
-import { Card, Table, Button, Space } from 'antd'
-import { PlusOutlined } from '@ant-design/icons'
+import { Card, Table, Button, Space, Modal, Form, Input, message } from 'antd'
+import { PlusOutlined, EditOutlined, DeleteOutlined } from '@ant-design/icons'
+import { useGetCategoriesQuery, useCreateCategoryMutation, useUpdateCategoryMutation, useDeleteCategoryMutation } from '../services/api'
+import { useState } from 'react'
+
+interface Category {
+  category_id: number
+  category_name: string
+  category_description: string
+}
 
 export default function Categories() {
+  const [isModalOpen, setIsModalOpen] = useState(false)
+  const [editingCategory, setEditingCategory] = useState<Category | null>(null)
+  const [form] = Form.useForm()
+
+  const { data: categoriesData, isLoading, refetch } = useGetCategoriesQuery()
+  const [createCategory] = useCreateCategoryMutation()
+  const [updateCategory] = useUpdateCategoryMutation()
+  const [deleteCategory] = useDeleteCategoryMutation()
+
+  const categories = categoriesData || []
+
+  const handleAdd = () => {
+    setEditingCategory(null)
+    form.resetFields()
+    setIsModalOpen(true)
+  }
+
+  const handleEdit = (record: Category) => {
+    setEditingCategory(record)
+    form.setFieldsValue({
+      category_name: record.category_name,
+      category_description: record.category_description
+    })
+    setIsModalOpen(true)
+  }
+
+  const handleDelete = async (id: number) => {
+    Modal.confirm({
+      title: 'Are you sure you want to delete this category?',
+      content: 'This action cannot be undone.',
+      okText: 'Yes',
+      okType: 'danger',
+      cancelText: 'No',
+      onOk: async () => {
+        try {
+          await deleteCategory(id).unwrap()
+          message.success('Category deleted successfully')
+          refetch()
+        } catch (error: any) {
+          message.error(error?.data?.message || 'Failed to delete category')
+        }
+      }
+    })
+  }
+
+  const handleSubmit = async () => {
+    try {
+      const values = await form.validateFields()
+      if (editingCategory) {
+        await updateCategory({ id: editingCategory.category_id, data: values }).unwrap()
+        message.success('Category updated successfully')
+      } else {
+        await createCategory(values).unwrap()
+        message.success('Category created successfully')
+      }
+      setIsModalOpen(false)
+      form.resetFields()
+      refetch()
+    } catch (error: any) {
+      message.error(error?.data?.message || 'Operation failed')
+    }
+  }
+
   const columns = [
     {
       title: 'Category ID',
@@ -10,21 +81,21 @@ export default function Categories() {
     },
     {
       title: 'Name',
-      dataIndex: 'name',
-      key: 'name',
+      dataIndex: 'category_name',
+      key: 'category_name',
     },
     {
       title: 'Description',
-      dataIndex: 'description',
-      key: 'description',
+      dataIndex: 'category_description',
+      key: 'category_description',
     },
     {
       title: 'Action',
       key: 'action',
-      render: () => (
+      render: (_: any, record: Category) => (
         <Space>
-          <Button type="primary" size="small">Edit</Button>
-          <Button danger size="small">Delete</Button>
+          <Button type="primary" size="small" icon={<EditOutlined />} onClick={() => handleEdit(record)}>Edit</Button>
+          <Button danger size="small" icon={<DeleteOutlined />} onClick={() => handleDelete(record.category_id)}>Delete</Button>
         </Space>
       ),
     },
@@ -34,11 +105,38 @@ export default function Categories() {
     <div>
       <div style={{ marginBottom: '20px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <h1>Categories</h1>
-        <Button type="primary" icon={<PlusOutlined />}>Add Category</Button>
+        <Button type="primary" icon={<PlusOutlined />} onClick={handleAdd}>Add Category</Button>
       </div>
       <Card>
-        <Table columns={columns} dataSource={[]} />
+        <Table columns={columns} dataSource={categories} loading={isLoading} rowKey="category_id" />
       </Card>
+
+      <Modal
+        title={editingCategory ? 'Edit Category' : 'Add Category'}
+        open={isModalOpen}
+        onOk={handleSubmit}
+        onCancel={() => {
+          setIsModalOpen(false)
+          form.resetFields()
+        }}
+        okText={editingCategory ? 'Update' : 'Create'}
+      >
+        <Form form={form} layout="vertical">
+          <Form.Item
+            label="Category Name"
+            name="category_name"
+            rules={[{ required: true, message: 'Please enter category name' }]}
+          >
+            <Input placeholder="Enter category name" />
+          </Form.Item>
+          <Form.Item
+            label="Description"
+            name="category_description"
+          >
+            <Input.TextArea rows={4} placeholder="Enter category description" />
+          </Form.Item>
+        </Form>
+      </Modal>
     </div>
   )
 }

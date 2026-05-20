@@ -1,7 +1,94 @@
-import { Card, Table, Button, Space } from 'antd'
-import { PlusOutlined } from '@ant-design/icons'
+import { Card, Table, Button, Space, Modal, Form, Input, Select, message } from 'antd'
+import { PlusOutlined, EditOutlined, DeleteOutlined } from '@ant-design/icons'
+import { useGetUsersQuery, useCreateUserMutation, useUpdateUserMutation, useDeleteUserMutation, useGetRolesQuery } from '../services/api'
+import { useState } from 'react'
+
+interface User {
+  user_id: number
+  first_name: string
+  last_name: string
+  email: string
+  mobile_number?: string
+  user_role: number
+  role_name?: string
+  is_active: boolean
+}
+
+interface Role {
+  role_id: number
+  role_name: string
+}
 
 export default function Users() {
+  const [isModalOpen, setIsModalOpen] = useState(false)
+  const [editingUser, setEditingUser] = useState<User | null>(null)
+  const [form] = Form.useForm()
+
+  const { data: usersData, isLoading, refetch } = useGetUsersQuery()
+  const { data: rolesData } = useGetRolesQuery()
+  const [createUser] = useCreateUserMutation()
+  const [updateUser] = useUpdateUserMutation()
+  const [deleteUser] = useDeleteUserMutation()
+
+  const users = usersData?.data || []
+  const roles = rolesData?.data || []
+
+  const handleAdd = () => {
+    setEditingUser(null)
+    form.resetFields()
+    setIsModalOpen(true)
+  }
+
+  const handleEdit = (record: User) => {
+    setEditingUser(record)
+    form.setFieldsValue({
+      first_name: record.first_name,
+      last_name: record.last_name,
+      email: record.email,
+      mobile_number: record.mobile_number,
+      user_role: record.user_role,
+      is_active: record.is_active
+    })
+    setIsModalOpen(true)
+  }
+
+  const handleDelete = async (id: number) => {
+    Modal.confirm({
+      title: 'Are you sure you want to delete this user?',
+      content: 'This action cannot be undone.',
+      okText: 'Yes',
+      okType: 'danger',
+      cancelText: 'No',
+      onOk: async () => {
+        try {
+          await deleteUser(id).unwrap()
+          message.success('User deleted successfully')
+          refetch()
+        } catch (error: any) {
+          message.error(error?.data?.message || 'Failed to delete user')
+        }
+      }
+    })
+  }
+
+  const handleSubmit = async () => {
+    try {
+      const values = await form.validateFields()
+      if (editingUser) {
+        await updateUser({ id: editingUser.user_id, data: values }).unwrap()
+        message.success('User updated successfully')
+      } else {
+        await createUser(values).unwrap()
+        message.success('User created successfully')
+      }
+      setIsModalOpen(false)
+      form.resetFields()
+      refetch()
+    } catch (error: any) {
+      message.error(error?.data?.message || 'Operation failed')
+    }
+  }
+
   const columns = [
     {
       title: 'User ID',
@@ -10,8 +97,9 @@ export default function Users() {
     },
     {
       title: 'Name',
-      dataIndex: 'name',
-      key: 'name',
+      dataIndex: 'first_name',
+      key: 'first_name',
+      render: (_: any, record: User) => `${record.first_name} ${record.last_name}`,
     },
     {
       title: 'Email',
@@ -19,12 +107,32 @@ export default function Users() {
       key: 'email',
     },
     {
+      title: 'Mobile',
+      dataIndex: 'mobile_number',
+      key: 'mobile_number',
+    },
+    {
+      title: 'Role',
+      dataIndex: 'role_name',
+      key: 'role_name',
+    },
+    {
+      title: 'Status',
+      dataIndex: 'is_active',
+      key: 'is_active',
+      render: (isActive: boolean) => (
+        <span style={{ color: isActive ? 'green' : 'red' }}>
+          {isActive ? 'Active' : 'Inactive'}
+        </span>
+      ),
+    },
+    {
       title: 'Action',
       key: 'action',
-      render: () => (
+      render: (_: any, record: User) => (
         <Space>
-          <Button type="primary" size="small">Edit</Button>
-          <Button danger size="small">Delete</Button>
+          <Button type="primary" size="small" icon={<EditOutlined />} onClick={() => handleEdit(record)}>Edit</Button>
+          <Button danger size="small" icon={<DeleteOutlined />} onClick={() => handleDelete(record.user_id)}>Delete</Button>
         </Space>
       ),
     },
@@ -34,11 +142,88 @@ export default function Users() {
     <div>
       <div style={{ marginBottom: '20px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <h1>Users</h1>
-        <Button type="primary" icon={<PlusOutlined />}>Add User</Button>
+        <Button type="primary" icon={<PlusOutlined />} onClick={handleAdd}>Add User</Button>
       </div>
       <Card>
-        <Table columns={columns} dataSource={[]} />
+        <Table columns={columns} dataSource={users} loading={isLoading} rowKey="user_id" />
       </Card>
+
+      <Modal
+        title={editingUser ? 'Edit User' : 'Add User'}
+        open={isModalOpen}
+        onOk={handleSubmit}
+        onCancel={() => {
+          setIsModalOpen(false)
+          form.resetFields()
+        }}
+        okText={editingUser ? 'Update' : 'Create'}
+        width={600}
+      >
+        <Form form={form} layout="vertical">
+          <Form.Item
+            label="First Name"
+            name="first_name"
+            rules={[{ required: true, message: 'Please enter first name' }]}
+          >
+            <Input placeholder="Enter first name" />
+          </Form.Item>
+          <Form.Item
+            label="Last Name"
+            name="last_name"
+            rules={[{ required: true, message: 'Please enter last name' }]}
+          >
+            <Input placeholder="Enter last name" />
+          </Form.Item>
+          <Form.Item
+            label="Email"
+            name="email"
+            rules={[
+              { required: true, message: 'Please enter email' },
+              { type: 'email', message: 'Please enter a valid email' }
+            ]}
+          >
+            <Input placeholder="Enter email" />
+          </Form.Item>
+          <Form.Item
+            label="Mobile Number"
+            name="mobile_number"
+          >
+            <Input placeholder="Enter mobile number" />
+          </Form.Item>
+          <Form.Item
+            label="Password"
+            name="password"
+            rules={editingUser ? [] : [{ required: true, message: 'Please enter password' }]}
+          >
+            <Input.Password placeholder="Enter password" />
+          </Form.Item>
+          <Form.Item
+            label="Role"
+            name="user_role"
+            rules={[{ required: true, message: 'Please select a role' }]}
+          >
+            <Select placeholder="Select a role">
+              {roles.map((role: Role) => (
+                <Select.Option key={role.role_id} value={role.role_id}>
+                  {role.role_name}
+                </Select.Option>
+              ))}
+            </Select>
+          </Form.Item>
+          {editingUser && (
+            <Form.Item
+              label="Status"
+              name="is_active"
+              valuePropName="checked"
+            >
+              <Select>
+                <Select.Option value={true}>Active</Select.Option>
+                <Select.Option value={false}>Inactive</Select.Option>
+              </Select>
+            </Form.Item>
+          )}
+        </Form>
+      </Modal>
     </div>
   )
 }
