@@ -1,7 +1,7 @@
-import { Card, Table, Button, Space, Modal, Form, Input, Select, message } from 'antd'
+import { Card, Table, Button, Space, Modal, Form, Input, Select, message, TablePaginationConfig } from 'antd'
 import { PlusOutlined, EditOutlined, DeleteOutlined } from '@ant-design/icons'
 import { useGetUsersQuery, useCreateUserMutation, useUpdateUserMutation, useDeleteUserMutation, useGetRolesQuery } from '../services/api'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 
 interface User {
   user_id: number
@@ -19,19 +19,28 @@ interface Role {
   role_name: string
 }
 
+
 export default function Users() {
   const [isModalOpen, setIsModalOpen] = useState(false)
   const [editingUser, setEditingUser] = useState<User | null>(null)
   const [form] = Form.useForm()
-
-  const { data: usersData, isLoading, refetch } = useGetUsersQuery()
-  const { data: rolesData } = useGetRolesQuery()
+ const [pagination, setPagination] = useState({
+    current: 1,
+    pageSize: 10,
+    total: 0,
+  });
+  const [page, setPage] = useState(1);
+  
+  const { data: usersData, isLoading, error, refetch } = useGetUsersQuery({page})
+  const { data: rolesData } = useGetRolesQuery({page})
   const [createUser] = useCreateUserMutation()
   const [updateUser] = useUpdateUserMutation()
   const [deleteUser] = useDeleteUserMutation()
 
+  console.log("users",usersData);
+
   const users = usersData?.data || []
-  const roles = rolesData?.data || []
+  const roles = rolesData?.data?.data || []
 
   const handleAdd = () => {
     setEditingUser(null)
@@ -88,7 +97,21 @@ export default function Users() {
       message.error(error?.data?.message || 'Operation failed')
     }
   }
-
+  
+  const handleTableChange = (paginationConfig: TablePaginationConfig): void => {
+    setPage(paginationConfig.current || 1)
+  }
+    
+  useEffect(() => {
+    if (usersData?.pagination) {
+      setPagination(prev => ({
+        ...prev,
+        current: usersData.pagination.currentPage,
+        total: usersData.pagination.totalItems,
+      }))
+    }
+  }, [usersData])
+  
   const columns = [
     {
       title: 'User ID',
@@ -145,7 +168,14 @@ export default function Users() {
         <Button type="primary" icon={<PlusOutlined />} onClick={handleAdd}>Add User</Button>
       </div>
       <Card>
-        <Table columns={columns} dataSource={users} loading={isLoading} rowKey="user_id" />
+        <Table 
+          columns={columns} 
+          dataSource={users} 
+          loading={isLoading} 
+          pagination={pagination} 
+          rowKey="user_id" 
+          onChange={handleTableChange}
+        />
       </Card>
 
       <Modal
@@ -214,7 +244,6 @@ export default function Users() {
             <Form.Item
               label="Status"
               name="is_active"
-              valuePropName="checked"
             >
               <Select>
                 <Select.Option value={true}>Active</Select.Option>

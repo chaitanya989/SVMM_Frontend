@@ -1,6 +1,15 @@
-import { Card, Table, Button, Space, Modal, Form, Input, message, TablePaginationConfig } from 'antd'
-import { PlusOutlined, EditOutlined, DeleteOutlined } from '@ant-design/icons'
-import { useGetRolesQuery, useCreateRoleMutation, useUpdateRoleMutation, useDeleteRoleMutation } from '../services/api'
+import { Card, Table, Button, Space, Modal, Form, Input, Checkbox, Row, Col, message, TablePaginationConfig } from 'antd'
+import { PlusOutlined, EditOutlined, DeleteOutlined, SettingOutlined } from '@ant-design/icons'
+import { 
+  useGetRolesQuery, 
+  useCreateRoleMutation, 
+  useUpdateRoleMutation, 
+  useDeleteRoleMutation, 
+  useGetPermissionsQuery,
+  useGetRolePermissionsQuery,
+  useUpdateRolePermissionsMutation, 
+  useProfileQuery
+} from '../services/api'
 import { useEffect, useState } from 'react'
 
 interface Role {
@@ -10,35 +19,77 @@ interface Role {
 }
 
 export default function Roles() {
+  // Modal & Edit forms states
   const [isModalOpen, setIsModalOpen] = useState(false)
+  const [isPermModalOpen, setIsPermModalOpen] = useState(false)
   const [editingRole, setEditingRole] = useState<Role | null>(null)
+  const [selectedRole, setSelectedRole] = useState<Role | null>(null)
+  
   const [form] = Form.useForm()
+  const [permForm] = Form.useForm()
+
+  // Pagination states
+  const [page, setPage] = useState(1)
   const [pagination, setPagination] = useState({
     current: 1,
     pageSize: 10,
     total: 0,
-  });
-  const [page, setPage] = useState(1);
+  })
 
+  // Core Data Queries
+  const { data: rolesData, isLoading, isFetching } = useGetRolesQuery({ page })
+  const { data: allPermsData } = useGetPermissionsQuery()
+  const { data: profileData } = useProfileQuery()
 
-  const { data: rolesData, isLoading, refetch, isFetching, } = useGetRolesQuery({ page })
+  // Extract user role cleanly (Adjust based on how your profile response payload is wrapped)
+  const currentUserRole = profileData?.data?.role_name || profileData?.role_name || ''
+  const isAdmin = currentUserRole.toLowerCase() === 'admin'
+
+  // Role Permission assignment endpoints (Triggers automatically when selectedRole is assigned)
+  const { data: currentRolePermsData } = useGetRolePermissionsQuery(
+    selectedRole?.role_id ?? 0,
+    { skip: !selectedRole }
+  )
+
+  // Mutations
   const [createRole] = useCreateRoleMutation()
   const [updateRole] = useUpdateRoleMutation()
   const [deleteRole] = useDeleteRoleMutation()
+  const [updateRolePermissions, { isLoading: isSavingPerms }] = useUpdateRolePermissionsMutation()
 
-  console.log(rolesData)
-  const roles = rolesData?.data?.data || []
+  // Clean data extractors with defensive array guards
+  const roles = rolesData?.data?.data && Array.isArray(rolesData.data.data) 
+    ? rolesData.data.data 
+    : Array.isArray(rolesData?.data) 
+      ? rolesData.data 
+      : []
+      
+  const allPermissions = allPermsData?.data && Array.isArray(allPermsData.data) 
+    ? allPermsData.data 
+    : Array.isArray(allPermsData) ? allPermsData : []
 
+  // Sync server pagination info to local table config
   useEffect(() => {
     if (rolesData?.data?.pagination) {
-      setPage(rolesData.data.pagination.page)
-      setPagination({
+      setPagination(prev => ({
+        ...prev,
         current: rolesData.data.pagination.page,
-        pageSize: 10,
         total: rolesData.data.pagination.total,
-      })
+      }))
     }
   }, [rolesData])
+
+  // Sync assigned permissions into checkbox group when modal opens
+  useEffect(() => {
+    if (currentRolePermsData && isPermModalOpen) {
+      const assignedIds = currentRolePermsData?.data && Array.isArray(currentRolePermsData.data)
+        ? currentRolePermsData.data.map((p: any) => p.permission_id)
+        : Array.isArray(currentRolePermsData)
+          ? currentRolePermsData.map((p: any) => typeof p === 'number' ? p : p.permission_id)
+          : []
+      permForm.setFieldsValue({ permissionIds: assignedIds })
+    }
+  }, [currentRolePermsData, isPermModalOpen, permForm])
 
   const handleAdd = () => {
     setEditingRole(null)
@@ -55,6 +106,12 @@ export default function Roles() {
     setIsModalOpen(true)
   }
 
+  const handleManagePermissions = (role: Role) => {
+    setSelectedRole(role)
+    permForm.resetFields()
+    setIsPermModalOpen(true)
+  }
+
   const handleDelete = async (id: number) => {
     Modal.confirm({
       title: 'Are you sure you want to delete this role?',
@@ -66,11 +123,10 @@ export default function Roles() {
         try {
           await deleteRole(id).unwrap()
           message.success('Role deleted successfully')
-          refetch()
         } catch (error: any) {
           message.error(error?.data?.message || 'Failed to delete role')
         }
-      }
+      },
     })
   }
 
@@ -86,10 +142,29 @@ export default function Roles() {
       }
       setIsModalOpen(false)
       form.resetFields()
-      refetch()
     } catch (error: any) {
       message.error(error?.data?.message || 'Operation failed')
     }
+  }
+
+  const handlePermSubmit = async () => {
+    if (!selectedRole) return
+    try {
+      const values = await permForm.validateFields()
+      await updateRolePermissions({
+        roleId: selectedRole.role_id,
+        permissionIds: values.permissionIds || []
+      }).unwrap()
+      
+      message.success(`Access definitions updated for ${selectedRole.role_name}`)
+      setIsPermModalOpen(false)
+    } catch (error: any) {
+      message.error(error?.data?.message || 'Failed to modify access configuration')
+    }
+  }
+
+  const handleTableChange = (paginationConfig: TablePaginationConfig): void => {
+    setPage(paginationConfig.current || 1)
   }
 
   const columns = [
@@ -97,11 +172,13 @@ export default function Roles() {
       title: 'Role ID',
       dataIndex: 'role_id',
       key: 'role_id',
+      width: 100,
     },
     {
       title: 'Name',
       dataIndex: 'role_name',
       key: 'role_name',
+      width: 200,
     },
     {
       title: 'Description',
@@ -111,41 +188,40 @@ export default function Roles() {
     {
       title: 'Action',
       key: 'action',
+      width: 280,
       render: (_: any, record: Role) => (
         <Space>
           <Button type="primary" size="small" icon={<EditOutlined />} onClick={() => handleEdit(record)}>Edit</Button>
+          {isAdmin && (
+            <Button type="dashed" size="small" icon={<SettingOutlined />} onClick={() => handleManagePermissions(record)}>
+              Permissions
+            </Button>
+          )}
           <Button danger size="small" icon={<DeleteOutlined />} onClick={() => handleDelete(record.role_id)}>Delete</Button>
         </Space>
       ),
     },
   ]
 
-  const handleTableChange = (pagination: TablePaginationConfig): void => {
-    setPagination({
-      current: pagination.current || 1,
-      pageSize: pagination.pageSize || 10,
-      total: pagination.total || 0,
-    })
-    setPage(pagination.current || 1)
-  }
-
   return (
     <div>
       <div style={{ marginBottom: '20px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <h1>Roles</h1>
+        <h1 style={{ margin: 0 }}>Roles</h1>
         <Button type="primary" icon={<PlusOutlined />} onClick={handleAdd}>Add Role</Button>
       </div>
-      <Card>
+      
+      <Card styles={{ body: { padding: 0 } }}>
         <Table 
           columns={columns} 
           dataSource={roles} 
-          loading={isLoading} 
+          loading={isLoading || isFetching} 
           rowKey="role_id" 
           pagination={pagination}
           onChange={handleTableChange}
         />
       </Card>
 
+      {/* ADD / EDIT ROLE MODAL */}
       <Modal
         title={editingRole ? 'Edit Role' : 'Add Role'}
         open={isModalOpen}
@@ -155,8 +231,10 @@ export default function Roles() {
           form.resetFields()
         }}
         okText={editingRole ? 'Update' : 'Create'}
+        destroyOnClose
+        forceRender
       >
-        <Form form={form} layout="vertical">
+        <Form form={form} layout="vertical" style={{ marginTop: '16px' }}>
           <Form.Item
             label="Role Name"
             name="role_name"
@@ -169,6 +247,46 @@ export default function Roles() {
             name="role_description"
           >
             <Input.TextArea rows={4} placeholder="Enter role description" />
+          </Form.Item>
+        </Form>
+      </Modal>
+
+      {/* MANAGE PERMISSIONS MODAL */}
+      <Modal
+        title={`Access Rules: ${selectedRole?.role_name || ''}`}
+        open={isPermModalOpen}
+        onOk={handlePermSubmit}
+        confirmLoading={isSavingPerms}
+        onCancel={() => setIsPermModalOpen(false)}
+        okText="Save Access Mapping"
+        width={650}
+        destroyOnClose
+        forceRender
+      >
+        <p style={{ color: '#8c8c8c', marginBottom: '20px' }}>
+          Assign the system behaviors and operations permitted for this security level.
+        </p>
+
+        <Form form={permForm} layout="vertical">
+          <Form.Item name="permissionIds" valuePropName="value">
+            <Checkbox.Group style={{ width: '100%' }}>
+              <Row gutter={[12, 12]}>
+                {allPermissions.map((perm: any) => (
+                  <Col span={12} key={perm.permission_id}>
+                    <Card size="small" hoverable style={{ border: '1px solid #f0f0f0' }}>
+                      <Checkbox value={perm.permission_id}>
+                        <span style={{ fontWeight: 600, display: 'block', color: '#1890ff' }}>
+                          {perm.permission_name}
+                        </span>
+                        <span style={{ fontSize: '12px', color: '#8c8c8c', display: 'block', marginTop: '2px' }}>
+                          {perm.permission_description || 'No system descriptor specified'}
+                        </span>
+                      </Checkbox>
+                    </Card>
+                  </Col>
+                ))}
+              </Row>
+            </Checkbox.Group>
           </Form.Item>
         </Form>
       </Modal>

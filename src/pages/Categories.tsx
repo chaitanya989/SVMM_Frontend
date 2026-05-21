@@ -19,7 +19,9 @@ export default function Categories() {
   const [updateCategory] = useUpdateCategoryMutation()
   const [deleteCategory] = useDeleteCategoryMutation()
 
-  const categories = categoriesData || []
+  console.log("categories", categoriesData)
+
+  const categories = categoriesData?.data || []
 
   const handleAdd = () => {
     setEditingCategory(null)
@@ -118,6 +120,7 @@ export default function Categories() {
         onCancel={() => {
           setIsModalOpen(false)
           form.resetFields()
+          
         }}
         okText={editingCategory ? 'Update' : 'Create'}
       >

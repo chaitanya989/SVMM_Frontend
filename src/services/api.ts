@@ -4,6 +4,7 @@ import { axiosBaseQuery } from './baseQuery'
 export const api = createApi({
   reducerPath: 'api',
   baseQuery: axiosBaseQuery(),
+  tagTypes: ['Role', 'User', 'Category', 'SubCategory', 'Permission', 'Profile'] as const,
   endpoints: (builder) => ({
     login: builder.mutation<any, any>({
       query: (data) => ({ url: '/api/auth/login', method: 'POST', data })
@@ -34,8 +35,8 @@ export const api = createApi({
       query: (id) => ({ url: `/api/roles/${id}`, method: 'DELETE' })
     }),
     // Users
-    getUsers: builder.query<any, void>({
-      query: () => ({ url: '/api/users', method: 'GET' })
+    getUsers: builder.query<any, { page?: number }>({
+      query: (params) => ({ url: '/api/users', method: 'GET', params })
     }),
     getUserById: builder.query<any, number>({
       query: (id) => ({ url: `/api/users/${id}`, method: 'GET' })
@@ -65,13 +66,43 @@ export const api = createApi({
     deleteCategory: builder.mutation<any, number>({
       query: (id) => ({ url: `/api/categories/${id}`, method: 'DELETE' })
     }),
+    // SubCategories
+    getSubCategories: builder.query<any, void>({
+      query: () => ({ url: '/api/subcategories', method: 'GET' })
+    }),
+    getSubCategoryById: builder.query<any, number>({
+      query: (id) => ({ url: `/api/subcategories/${id}`, method: 'GET' })
+    }),
+    createSubCategory: builder.mutation<any, any>({
+      query: (data) => ({ url: '/api/subcategories', method: 'POST', data })
+    }),
+    updateSubCategory: builder.mutation<any, { id: number; data: any }>({
+      query: ({ id, data }) => ({ url: `/api/subcategories/${id}`, method: 'PUT', data })
+    }),
+    deleteSubCategory: builder.mutation<any, number>({
+      query: (id) => ({ url: `/api/subcategories/${id}`, method: 'DELETE' })
+    }),
     // Permissions
     getPermissions: builder.query<any, void>({
       query: () => ({ url: '/api/permissions', method: 'GET' })
     }),
     getPermissionById: builder.query<any, number>({
       query: (id) => ({ url: `/api/permissions/${id}`, method: 'GET' })
-    })
+    }),
+getRolePermissions: builder.query<any, number>({
+  query: (roleId) => ({ url: `/api/roles/${roleId}/permissions`, method: 'GET' }),
+  providesTags: ['Role']
+}),
+updateRolePermissions: builder.mutation<any, { roleId: number; permissionIds: number[] }>({
+  query: ({ roleId, permissionIds }) => ({
+    url: `/api/roles/${roleId}/permissions`,
+    method: 'PUT',
+    data: { 
+      permissions: permissionIds 
+    }
+  }),
+  invalidatesTags: ['Role']
+}),
   })
 })
 
@@ -95,6 +126,13 @@ export const {
   useCreateCategoryMutation,
   useUpdateCategoryMutation,
   useDeleteCategoryMutation,
+  useGetSubCategoriesQuery,
+  useGetSubCategoryByIdQuery,
+  useCreateSubCategoryMutation,
+  useUpdateSubCategoryMutation,
+  useDeleteSubCategoryMutation,
   useGetPermissionsQuery,
-  useGetPermissionByIdQuery
+  useGetPermissionByIdQuery,
+  useGetRolePermissionsQuery,
+  useUpdateRolePermissionsMutation
 } = api
