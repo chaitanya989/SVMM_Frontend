@@ -23,10 +23,13 @@ const authSlice = createSlice({
   initialState,
   reducers: {
     setCredentials: (state, action) => {
-      state.user = action.payload.user
-      state.token = action.payload.token
-      localStorage.setItem('token', action.payload.token)
-      localStorage.setItem('user', JSON.stringify(action.payload.user))
+      const userProfile = action.payload.user || action.payload.data || action.payload;
+      state.user = userProfile;
+      state.token = action.payload.token || state.token;
+      localStorage.setItem('user', JSON.stringify(userProfile))
+  if (action.payload.token) {
+    localStorage.setItem('token', action.payload.token)
+  }
     },
     logout: (state) => {
       state.user = null

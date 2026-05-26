@@ -4,7 +4,7 @@ import { useAppSelector } from '@/app/hooks'
 
 export default function Dashboard() {
   const { user } = useAppSelector((state) => state.auth)
-
+  console.log('user from dashboard', user)
   return (
     <div>
       <h1>Welcome, {user?.first_name}!</h1>

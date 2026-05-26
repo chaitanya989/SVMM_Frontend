@@ -4,105 +4,155 @@ import { axiosBaseQuery } from './baseQuery'
 export const api = createApi({
   reducerPath: 'api',
   baseQuery: axiosBaseQuery(),
-  tagTypes: ['Role', 'User', 'Category', 'SubCategory', 'Permission', 'Profile'] as const,
+  tagTypes: ['Role', 'User', 'Category', 'SubCategory', 'Permission', 'Profile', 'Donation', 'Expense'] as const,
   endpoints: (builder) => ({
-    login: builder.mutation<any, any>({
+    login: builder.mutation<{ token: string; user: unknown }, { email: string; password: string }>({
       query: (data) => ({ url: '/api/auth/login', method: 'POST', data })
     }),
-    register: builder.mutation<any, any>({
+    register: builder.mutation<{ token: string; user: unknown }, { email: string; password: string; name: string }>({
       query: (data) => ({ url: '/api/auth/register', method: 'POST', data })
     }),
-    profile: builder.query<any, void>({
-      query: () => ({ url: '/api/auth/profile', method: 'GET' })
+    profile: builder.query<{
+      data: any; user: unknown
+    }, void>({
+      query: () => ({ url: '/api/auth/me', method: 'GET' })
     }),
-    logout: builder.mutation<any, void>({
+    logout: builder.mutation<{ message: string }, void>({
       query: () => ({ url: '/api/auth/logout', method: 'POST' })
     }),
     // Roles
     getRoles: builder.query<any, { page?: number }>({
       query: (params) => ({ url: '/api/roles', method: 'GET', params })
     }),
-    getRoleById: builder.query<any, number>({
+    getRoleById: builder.query<{ role: unknown }, number>({
       query: (id) => ({ url: `/api/roles/${id}`, method: 'GET' })
     }),
-    createRole: builder.mutation<any, any>({
+    createRole: builder.mutation<{ role: unknown }, { name: string; permissions: string[] }>({
       query: (data) => ({ url: '/api/roles', method: 'POST', data })
     }),
-    updateRole: builder.mutation<any, { id: number; data: any }>({
+    updateRole: builder.mutation<{ role: unknown }, { id: number; data: { name: string; permissions: string[] } }>({
       query: ({ id, data }) => ({ url: `/api/roles/${id}`, method: 'PUT', data })
     }),
-    deleteRole: builder.mutation<any, number>({
+    deleteRole: builder.mutation<{ message: string }, number>({
       query: (id) => ({ url: `/api/roles/${id}`, method: 'DELETE' })
     }),
     // Users
     getUsers: builder.query<any, { page?: number }>({
       query: (params) => ({ url: '/api/users', method: 'GET', params })
     }),
-    getUserById: builder.query<any, number>({
+    getUserById: builder.query<{ user: unknown }, number>({
       query: (id) => ({ url: `/api/users/${id}`, method: 'GET' })
     }),
-    createUser: builder.mutation<any, any>({
+    createUser: builder.mutation<{ user: unknown }, { email: string; password: string; name: string; roleId: number }>({
       query: (data) => ({ url: '/api/users', method: 'POST', data })
     }),
-    updateUser: builder.mutation<any, { id: number; data: any }>({
+    updateUser: builder.mutation<{ user: unknown }, { id: number; data: { email: string; password: string; name: string; roleId: number } }>({
       query: ({ id, data }) => ({ url: `/api/users/${id}`, method: 'PUT', data })
     }),
-    deleteUser: builder.mutation<any, number>({
+    deleteUser: builder.mutation<{ message: string }, number>({
       query: (id) => ({ url: `/api/users/${id}`, method: 'DELETE' })
     }),
     // Categories
-    getCategories: builder.query<any, void>({
+    getCategories: builder.query<{ categories: unknown[] }, void>({
       query: () => ({ url: '/api/categories', method: 'GET' })
     }),
-    getCategoryById: builder.query<any, number>({
+    getCategoryById: builder.query<{ category: unknown }, number>({
       query: (id) => ({ url: `/api/categories/${id}`, method: 'GET' })
     }),
-    createCategory: builder.mutation<any, any>({
+    createCategory: builder.mutation<{ category: unknown }, { name: string; description?: string }>({
       query: (data) => ({ url: '/api/categories', method: 'POST', data })
     }),
-    updateCategory: builder.mutation<any, { id: number; data: any }>({
+    updateCategory: builder.mutation<{ category: unknown }, { id: number; data: { name: string; description?: string } }>({
       query: ({ id, data }) => ({ url: `/api/categories/${id}`, method: 'PUT', data })
     }),
-    deleteCategory: builder.mutation<any, number>({
+    deleteCategory: builder.mutation<{ message: string }, number>({
       query: (id) => ({ url: `/api/categories/${id}`, method: 'DELETE' })
     }),
     // SubCategories
-    getSubCategories: builder.query<any, void>({
+    getSubCategories: builder.query<{ subcategories: unknown[] }, void>({
       query: () => ({ url: '/api/subcategories', method: 'GET' })
     }),
-    getSubCategoryById: builder.query<any, number>({
+    getSubCategoryById: builder.query<{ subcategory: unknown }, number>({
       query: (id) => ({ url: `/api/subcategories/${id}`, method: 'GET' })
     }),
-    createSubCategory: builder.mutation<any, any>({
+    createSubCategory: builder.mutation<{ subcategory: unknown }, { name: string; description?: string; categoryId: number }>({
       query: (data) => ({ url: '/api/subcategories', method: 'POST', data })
     }),
-    updateSubCategory: builder.mutation<any, { id: number; data: any }>({
+    updateSubCategory: builder.mutation<{ subcategory: unknown }, { id: number; data: { name: string; description?: string; categoryId: number } }>({
       query: ({ id, data }) => ({ url: `/api/subcategories/${id}`, method: 'PUT', data })
     }),
-    deleteSubCategory: builder.mutation<any, number>({
+    deleteSubCategory: builder.mutation<{ message: string }, number>({
       query: (id) => ({ url: `/api/subcategories/${id}`, method: 'DELETE' })
     }),
     // Permissions
     getPermissions: builder.query<any, void>({
       query: () => ({ url: '/api/permissions', method: 'GET' })
     }),
-    getPermissionById: builder.query<any, number>({
+    getPermissionById: builder.query<{ permission: unknown }, number>({
       query: (id) => ({ url: `/api/permissions/${id}`, method: 'GET' })
     }),
-getRolePermissions: builder.query<any, number>({
-  query: (roleId) => ({ url: `/api/roles/${roleId}/permissions`, method: 'GET' }),
-  providesTags: ['Role']
-}),
-updateRolePermissions: builder.mutation<any, { roleId: number; permissionIds: number[] }>({
-  query: ({ roleId, permissionIds }) => ({
-    url: `/api/roles/${roleId}/permissions`,
-    method: 'PUT',
-    data: { 
-      permissions: permissionIds 
-    }
-  }),
-  invalidatesTags: ['Role']
-}),
+    getRolePermissions: builder.query<any, number>({
+      query: (roleId) => ({ url: `/api/roles/${roleId}/permissions`, method: 'GET' }),
+      providesTags: ['Role']
+    }),
+    updateRolePermissions: builder.mutation<any, { roleId: number; permissionIds: number[] }>({
+      query: ({ roleId, permissionIds }) => ({
+        url: `/api/roles/${roleId}/permissions`,
+        method: 'PUT',
+        data: {
+          permissions: permissionIds
+        }
+      }),
+      invalidatesTags: ['Role']
+    }),
+    // Donations
+    getDonations: builder.query<any, { page: number }>({
+      query: ({ page }) => ({
+        url: '/api/donations',
+        method: 'GET',
+        params: { page, limit: 10 }
+      }),
+      providesTags: ['Donation'],
+    }),
+    createDonation: builder.mutation<any, any>({
+      query: (data) => ({
+        url: '/api/donations',
+        method: 'POST',
+        data,
+      }),
+      invalidatesTags: ['Donation'],
+    }),
+    deleteDonation: builder.mutation<any, number>({
+      query: (id) => ({
+        url: `/api/donations/${id}`,
+        method: 'DELETE',
+      }),
+      invalidatesTags: ['Donation'],
+    }),
+    // Expenses
+    getExpenses: builder.query<any, { page: number }>({
+      query: ({ page }) => ({
+        url: '/api/expenses',
+        method: 'GET',
+        params: { page, limit: 10 }
+      }),
+      providesTags: ['Expense'],
+    }),
+    createExpense: builder.mutation<any, any>({
+      query: (data) => ({
+        url: '/api/expenses',
+        method: 'POST',
+        data,
+      }),
+      invalidatesTags: ['Expense'],
+    }),
+    deleteExpense: builder.mutation<any, number>({
+      query: (id) => ({
+        url: `/api/expenses/${id}`,
+        method: 'DELETE',
+      }),
+      invalidatesTags: ['Expense'],
+    }),
   })
 })
 
@@ -134,5 +184,11 @@ export const {
   useGetPermissionsQuery,
   useGetPermissionByIdQuery,
   useGetRolePermissionsQuery,
-  useUpdateRolePermissionsMutation
+  useUpdateRolePermissionsMutation,
+  useGetDonationsQuery,
+  useCreateDonationMutation,
+  useDeleteDonationMutation,
+  useGetExpensesQuery,
+  useCreateExpenseMutation,
+  useDeleteExpenseMutation,
 } = api

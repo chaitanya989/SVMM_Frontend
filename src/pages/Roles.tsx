@@ -41,11 +41,9 @@ export default function Roles() {
   const { data: allPermsData } = useGetPermissionsQuery()
   const { data: profileData } = useProfileQuery()
 
-  // Extract user role cleanly (Adjust based on how your profile response payload is wrapped)
-  const currentUserRole = profileData?.data?.role_name || profileData?.role_name || ''
+  const currentUserRole = profileData?.data?.role_name || ''
   const isAdmin = currentUserRole.toLowerCase() === 'admin'
 
-  // Role Permission assignment endpoints (Triggers automatically when selectedRole is assigned)
   const { data: currentRolePermsData } = useGetRolePermissionsQuery(
     selectedRole?.role_id ?? 0,
     { skip: !selectedRole }
@@ -231,7 +229,7 @@ export default function Roles() {
           form.resetFields()
         }}
         okText={editingRole ? 'Update' : 'Create'}
-        destroyOnClose
+        destroyOnHidden
         forceRender
       >
         <Form form={form} layout="vertical" style={{ marginTop: '16px' }}>
@@ -260,7 +258,7 @@ export default function Roles() {
         onCancel={() => setIsPermModalOpen(false)}
         okText="Save Access Mapping"
         width={650}
-        destroyOnClose
+        destroyOnHidden
         forceRender
       >
         <p style={{ color: '#8c8c8c', marginBottom: '20px' }}>
