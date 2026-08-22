@@ -23,16 +23,18 @@ import dayjs from "dayjs";
 
 interface Donation {
   donation_id: number;
-  donor_name: string;
-  amount: number;
+  doner_name: string;
+  donation_amount: number;
   donation_date: string;
   notes?: string;
   address?: string;
   email?: string;
   mobile_number?: string;
   payment_method?: string;
+  donation_status?: string;
   receiver_id?: number;
   receiver_name?: string;
+  created_by_name?: string;
 }
 
 export default function Donations() {
@@ -51,7 +53,11 @@ export default function Donations() {
   });
 
   // Data Queries & Mutations
-  const { data: responseData, isLoading } = useGetDonationsQuery({ page });
+  const {
+    data: responseData,
+    isLoading,
+    refetch: refetchDonations
+  } = useGetDonationsQuery({ page });
   const [createDonation, { isLoading: isCreating }] =
     useCreateDonationMutation();
   const [deleteDonation] = useDeleteDonationMutation();
@@ -81,6 +87,7 @@ export default function Donations() {
   };
 
   const handleViewDetails = (record: Donation) => {
+    console.log(record);
     setSelectedDonation(record);
     setIsViewOpen(true);
   };
@@ -96,6 +103,7 @@ export default function Donations() {
         try {
           await deleteDonation(id).unwrap();
           message.success("Donation entry deleted successfully");
+          refetchDonations();
         } catch (error: any) {
           message.error(error?.data?.message || "Failed to remove entry");
         }
@@ -113,12 +121,14 @@ export default function Donations() {
         donation_date: values.donation_date.format("YYYY-MM-DD"),
         payment_method: values.payment_method || "Cash", // Fallback value if empty
         mobile_number: values.mobile_number || null,
-        address: values.address || null
+        address: values.address || null,
+        donation_status: values.donation_status || "Received"
       };
       await createDonation(payload).unwrap();
       message.success("Donation logged successfully");
       setIsModalOpen(false);
       form.resetFields();
+      refetchDonations();
     } catch (error: any) {
       message.error(error?.data?.message || "Validation or Operation failed");
     }
@@ -137,7 +147,9 @@ export default function Donations() {
     {
       title: "Donor Name",
       dataIndex: "doner_name",
-      key: "doner_name"
+      key: "doner_name",
+      render: (name: string) =>
+        name.charAt(0).toUpperCase() + name.slice(1).toLowerCase()
     },
     {
       title: "Amount",
@@ -157,6 +169,13 @@ export default function Donations() {
       dataIndex: "donation_date",
       key: "donation_date",
       render: (date: string) => dayjs(date).format("DD MMM YYYY, hh:mm A")
+    },
+    {
+      title: "Created By",
+      dataIndex: "created_by_name",
+      key: "created_by_name",
+      render: (name: string) =>
+        name.charAt(0).toUpperCase() + name.slice(1).toLowerCase()
     },
     {
       title: "Action",
@@ -232,28 +251,26 @@ export default function Donations() {
             name="doner_name"
             rules={[{ required: true, message: "Please enter donor name" }]}
           >
-            <Input placeholder="E.g. Rajesh Kumar or Anonymous" />
+            <Input placeholder="E.g. Enter name" />
           </Form.Item>
           <Form.Item
-            label="Email"
-            name="email"
+            label="Mobile Number"
+            name="mobile_number"
             rules={[
-              { required: true, message: "Please enter email" },
-              { type: "email", message: "Please enter a valid email" }
+              { required: true, message: "Please enter mobile number" },
+              {
+                pattern: /^\d{10}$/,
+                message: "Please enter a valid 10-digit mobile number"
+              }
             ]}
           >
-            <Input placeholder="Enter email" />
-          </Form.Item>
-          <Form.Item label="Mobile Number" name="mobile_number">
             <Input placeholder="Enter mobile number" />
           </Form.Item>
+
           <Form.Item
             label="Address"
             name="address"
-            rules={[
-              { required: true, message: "Please enter address" },
-              { type: "email", message: "Please enter a valid input" }
-            ]}
+            rules={[{ required: true, message: "Please enter address" }]}
           >
             <Input placeholder="Enter address" />
           </Form.Item>
@@ -261,7 +278,12 @@ export default function Donations() {
             label="Amount"
             name="donation_amount"
             rules={[
-              { required: true, message: "Please specify donation amount" }
+              { required: true, message: "Please specify donation amount" },
+              {
+                type: "number",
+                min: 1,
+                message: "Amount must be greater than 0"
+              }
             ]}
           >
             <InputNumber style={{ width: "100%" }} placeholder="Enter amount" />
@@ -277,11 +299,26 @@ export default function Donations() {
           >
             <Select>
               <Select.Option value="Cash">Cash</Select.Option>
-              <Select.Option value="Online Bank Transfer">
+              <Select.Option value="OnlineBankTransfer">
                 Bank Transfer
               </Select.Option>
               <Select.Option value="UPI">UPI / QR Code</Select.Option>
               <Select.Option value="Cheque">Cheque</Select.Option>
+            </Select>
+          </Form.Item>
+
+          <Form.Item
+            label="Donation Status"
+            name="donation_status"
+            rules={[
+              { required: true, message: "Please select donation status" }
+            ]}
+            initialValue="Received"
+          >
+            <Select>
+              <Select.Option value="Received">Received</Select.Option>
+              <Select.Option value="Pending">Pending</Select.Option>
+              <Select.Option value="Cancelled">Cancelled</Select.Option>
             </Select>
           </Form.Item>
 
@@ -320,19 +357,21 @@ export default function Donations() {
         {selectedDonation && (
           <div style={{ padding: "12px 0" }}>
             <p>
-              <strong>Donation Reference ID:</strong>{" "}
-              {selectedDonation.donation_id}
+              <strong>Donation ID:</strong> {selectedDonation.donation_id}
             </p>
             <p>
-              <strong>Donor Name:</strong> {selectedDonation.donor_name}
+              <strong>Donor Name:</strong>{" "}
+              <text style={{ textTransform: "capitalize" }}>
+                {selectedDonation.doner_name}
+              </text>
             </p>
             <p>
-              <strong>Contributed Amount: </strong>
+              <strong>Donation Amount: </strong>
               <span style={{ color: "#52c41a", fontWeight: "bold" }}>
                 {new Intl.NumberFormat("en-IN", {
                   style: "currency",
                   currency: "INR"
-                }).format(selectedDonation.amount)}
+                }).format(selectedDonation.donation_amount)}
               </span>
             </p>
             <p>
@@ -342,8 +381,16 @@ export default function Donations() {
               )}
             </p>
             <p>
-              <strong>Internal Audit Notes:</strong>{" "}
-              {selectedDonation.notes || "No notes left for this record."}
+              <strong>Status:</strong> {selectedDonation.donation_status}
+            </p>
+            <p>
+              <strong>Mobile Number:</strong> {selectedDonation.mobile_number}
+            </p>
+            <p>
+              <strong>Created By:</strong>{" "}
+              <text style={{ textTransform: "capitalize" }}>
+                {selectedDonation.created_by_name}
+              </text>
             </p>
           </div>
         )}
