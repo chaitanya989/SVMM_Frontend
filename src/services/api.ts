@@ -4,6 +4,7 @@ import { axiosBaseQuery } from './baseQuery'
 export const api = createApi({
   reducerPath: 'api',
   baseQuery: axiosBaseQuery(),
+  keepUnusedDataFor: 0,
   tagTypes: ['Role', 'User', 'Category', 'SubCategory', 'Permission', 'Profile', 'Donation', 'Expense'] as const,
   endpoints: (builder) => ({
     login: builder.mutation<{ token: string; user: unknown }, { email: string; password: string }>({

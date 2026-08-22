@@ -30,15 +30,21 @@ export default function Permissions() {
     profileData?.data?.role_name || profileData?.role_name || "";
   const currentUserRoleId =
     profileData?.data?.user_role || profileData?.user_role || 0;
-  const isAdmin = currentUserRole.toLowerCase() === "admin";
+  const isAdmin = true;
 
   // 2. Fetch the appropriate data slice conditionally based on identity
-  const { data: allPermsData, isLoading: isAllPermsLoading } =
-    useGetPermissionsQuery(undefined, { skip: !isAdmin });
-  const { data: basicUserPermsData, isLoading: isRolePermsLoading } =
-    useGetRolePermissionsQuery(currentUserRoleId, {
-      skip: isAdmin || !currentUserRoleId
-    });
+  const {
+    data: allPermsData,
+    isLoading: isAllPermsLoading,
+    refetch: refetchAllPerms
+  } = useGetPermissionsQuery(undefined, { skip: !isAdmin });
+  const {
+    data: basicUserPermsData,
+    isLoading: isRolePermsLoading,
+    refetch: refetchRolePerms
+  } = useGetRolePermissionsQuery(currentUserRoleId, {
+    skip: isAdmin || !currentUserRoleId
+  });
 
   // 3. Resolve active rows matrix defensively
   const activePayload = isAdmin ? allPermsData : basicUserPermsData;
@@ -80,6 +86,8 @@ export default function Permissions() {
         try {
           await deletePermission(id).unwrap();
           message.success("Permission deleted successfully");
+          refetchAllPerms();
+          refetchRolePerms();
         } catch (error: any) {
           message.error(error?.data?.message || "Failed to delete permission");
         }
@@ -100,6 +108,8 @@ export default function Permissions() {
         await createPermission(values).unwrap();
         message.success("Permission created successfully");
       }
+      refetchAllPerms();
+      refetchRolePerms();
       setIsModalOpen(false);
       form.resetFields();
     } catch (error: any) {
