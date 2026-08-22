@@ -12,6 +12,7 @@ import {
   message,
   TablePaginationConfig
 } from "antd";
+const { TextArea } = Input;
 import {
   PlusOutlined,
   EditOutlined,
@@ -24,7 +25,10 @@ import {
   useCreateExpenseMutation,
   useUpdateExpenseMutation, // <-- Used for updating single or multiple record statuses
   useReviewExpenseMutation,
-  useDeleteExpenseMutation
+  useDeleteExpenseMutation,
+  useGetCategoriesQuery,
+  useGetSubCategoriesQuery,
+  useProfileQuery
 } from "../services/api";
 import { useState, useEffect } from "react";
 import dayjs from "dayjs";
@@ -35,8 +39,10 @@ interface Expense {
   expense_amount: number;
   expense_date: string;
   category_name?: string;
+  expense_category?: number;
+  expense_sub_category?: number;
   expence_payment_method: string;
-  expense_status?: "paid" | "cancelled" | "pending";
+  expense_status?: "Paid" | "Pending" | "Cancelled";
   review_status?: "yes" | "no" | null;
 }
 
@@ -44,6 +50,10 @@ export default function Expenses() {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingRecord, setEditingRecord] = useState<Expense | null>(null);
   const [form] = Form.useForm();
+  const [selectedCategory, setSelectedCategory] = useState<number | null>(null);
+  const [isReviewModalOpen, setIsReviewModalOpen] = useState(false);
+  const [reviewingRecord, setReviewingRecord] = useState<Expense | null>(null);
+  const [reviewForm] = Form.useForm();
 
   // Selection State for Checkboxes
   const [selectedRowKeys, setSelectedRowKeys] = useState<React.Key[]>([]);
@@ -67,6 +77,21 @@ export default function Expenses() {
   const [reviewExpense, { isLoading: isReviewing }] =
     useReviewExpenseMutation();
   const [deleteExpense] = useDeleteExpenseMutation();
+
+  // Categories and Subcategories
+  const { data: categoriesData } = useGetCategoriesQuery();
+  const { data: subCategoriesData } = useGetSubCategoriesQuery();
+  const { data: profileData } = useProfileQuery();
+
+  const categories = categoriesData?.data || [];
+  const subCategories = subCategoriesData?.data || [];
+  const currentUserId = profileData?.data?.user_id || null;
+  console.log("profileData", profileData?.data.user_id);
+
+  // Filter subcategories based on selected category
+  const filteredSubCategories = selectedCategory
+    ? subCategories.filter((sub: any) => sub.category_id === selectedCategory)
+    : [];
   // Extract array data safely checking for nested back-end data wrappers
   const expenses =
     responseData?.data?.data && Array.isArray(responseData.data.data)
@@ -94,10 +119,18 @@ export default function Expenses() {
         expence_payment_method: editingRecord.expence_payment_method,
         expense_date: editingRecord.expense_date
           ? dayjs(editingRecord.expense_date)
-          : null
+          : null,
+        expense_category: editingRecord.expense_category || null,
+        expense_sub_category: editingRecord.expense_sub_category || null,
+        expense_status: editingRecord.expense_status || "Pending",
+        review_status: editingRecord.review_status
       });
+      if (editingRecord.expense_category) {
+        setSelectedCategory(editingRecord.expense_category);
+      }
     } else {
       form.resetFields();
+      setSelectedCategory(null);
     }
   }, [responseData, page, editingRecord, form]);
 
@@ -118,6 +151,7 @@ export default function Expenses() {
   const handleOpenAddModal = () => {
     setEditingRecord(null);
     form.resetFields();
+    setSelectedCategory(null);
     setIsModalOpen(true);
   };
 
@@ -130,23 +164,49 @@ export default function Expenses() {
     setIsModalOpen(false);
     setEditingRecord(null);
     form.resetFields();
+    setSelectedCategory(null);
   };
 
-  const handleSingleReview = async (id: number, status: "Yes" | "No") => {
-    const isApproved = status === "Yes";
+  const handleOpenReviewModal = (record: Expense) => {
+    setReviewingRecord(record);
+    reviewForm.resetFields();
+    setIsReviewModalOpen(true);
+  };
 
+  const handleCancelReviewModal = () => {
+    setIsReviewModalOpen(false);
+    setReviewingRecord(null);
+    reviewForm.resetFields();
+  };
+
+  const handleSubmitReview = async () => {
     try {
-      await reviewExpense({ id, approved: isApproved }).unwrap();
-      message.success(`Record updated successfully`);
+      const values = await reviewForm.validateFields();
+
+      if (!reviewingRecord) return;
+
+      const payload = {
+        review_status: values.review_status.toLowerCase(),
+        treasurer_id: currentUserId,
+        treasurer_remarks: values.treasurer_remarks || null
+      };
+      console.log("payload", payload);
+      await reviewExpense({
+        id: reviewingRecord.expense_id,
+        ...payload
+      }).unwrap();
+
+      message.success("Review submitted successfully");
+      setIsReviewModalOpen(false);
+      setReviewingRecord(null);
+      reviewForm.resetFields();
     } catch (error: any) {
-      message.error(error?.data?.message || "Failed to update review status");
+      message.error(error?.data?.message || "Failed to submit review");
     }
   };
 
   // 3. Map Bulk Review to loop through your selections using the boolean flag
   const handleBulkReview = (status: "Yes" | "No") => {
-    const isApproved = status === "Yes";
-
     Modal.confirm({
       title: `Review Confirmation`,
       content: `Are you sure you want to mark all ${selectedRowKeys.length} selected records?`,
@@ -158,7 +218,9 @@ export default function Expenses() {
             selectedRowKeys.map((id) =>
               reviewExpense({
                 id: id as number,
-                approved: isApproved
+                review_status: status.toLowerCase(),
+                treasurer_id: currentUserId,
+                treasurer_remarks: "Bulk review"
               }).unwrap()
             )
           );
@@ -179,12 +241,14 @@ export default function Expenses() {
 
       const payload = {
         expense_description: values.expense_description,
-        expense_amount: Number(values.expense_amount),
+        expense_amount: parseInt(values.expense_amount),
         expense_date: values.expense_date.format("YYYY-MM-DD"),
         expence_payment_method: values.expence_payment_method,
-        category_id: values.category_id || null,
-        review_status: values.review_status || "pending",
-        expense_status: values.expense_status || "pending"
+        expense_category: values.expense_category || null,
+        expense_sub_category: values.expense_sub_category || null,
+        review_status: values.review_status,
+        expense_status: values.expense_status || "Pending",
+        expence_by: currentUserId
       };
       console.log("Payload:", payload);
       if (editingRecord) {
@@ -201,6 +265,7 @@ export default function Expenses() {
       setIsModalOpen(false);
       setEditingRecord(null);
       form.resetFields();
+      setSelectedCategory(null);
     } catch (error: any) {
       const backendError =
         error?.data?.code?.[0]?.message ||
@@ -232,12 +297,21 @@ export default function Expenses() {
       title: "Expense ID",
       dataIndex: "expense_id",
       key: "expense_id",
-      width: 120
+      width: 50
     },
     {
-      title: "Description",
-      dataIndex: "expense_description",
-      key: "expense_description"
+      title: "Category",
+      dataIndex: "expense_category",
+      key: "expense_category",
+      render: (category: string) => {
+        const categoryObj: any = categories.find(
+          (cat: any) => cat.category_id === category
+        );
+        return (
+          categoryObj?.category_name ||
+          category.charAt(0).toUpperCase() + category.slice(1)
+        );
+      }
     },
     {
       title: "Amount",
@@ -273,38 +347,9 @@ export default function Expenses() {
       dataIndex: "review_status",
       key: "review_status",
       render: (status: string, record: Expense) => {
-        let color = "#faad14";
-        if (status === "Yes") color = "#52c41a";
-        if (status === "No") color = "#f5222d";
-        return (
-          <div style={{ color, fontWeight: 600 }}>
-            {status === null ? (
-              <span>
-                <Button
-                  type="link"
-                  size="small"
-                  style={{ color: "#52c41a", padding: 0, margin: "0 4px 0 0" }}
-                  icon={<CheckCircleOutlined />}
-                  onClick={() => handleSingleReview(record.expense_id, "Yes")}
-                >
-                  Yes
-                </Button>
-                <Button
-                  type="link"
-                  size="small"
-                  danger
-                  style={{ padding: 0 }}
-                  icon={<CloseCircleOutlined />}
-                  onClick={() => handleSingleReview(record.expense_id, "No")}
-                >
-                  No
-                </Button>
-              </span>
-            ) : (
-              status
-            )}
-          </div>
-        );
+        const displayStatus = status === null || status === "no" ? "No" : "Yes";
+        let color = displayStatus === "Yes" ? "#52c41a" : "#f5222d";
+        return <div style={{ color, fontWeight: 600 }}>{displayStatus}</div>;
       }
     },
     {
@@ -313,6 +358,15 @@ export default function Expenses() {
       width: 240,
       render: (_: any, record: Expense) => (
         <Space size="middle">
+          {(record.review_status === null || record.review_status === "no") && (
+            <Button
+              type="primary"
+              size="small"
+              onClick={() => handleOpenReviewModal(record)}
+            >
+              Add Review
+            </Button>
+          )}
           <Button
             type="default"
             size="small"
@@ -425,6 +479,48 @@ export default function Expenses() {
           }}
         >
           <Form.Item
+            label="Category"
+            name="expense_category"
+            rules={[{ required: true, message: "Please select a category" }]}
+          >
+            <Select
+              placeholder="Select a category"
+              onChange={(value) => {
+                setSelectedCategory(value);
+                form.setFieldValue("expense_sub_category", null);
+              }}
+            >
+              {categories.map((cat: any) => (
+                <Select.Option key={cat.category_id} value={cat.category_id}>
+                  {cat.category_name}
+                </Select.Option>
+              ))}
+            </Select>
+          </Form.Item>
+
+          <Form.Item
+            label="Subcategory"
+            name="expense_sub_category"
+            rules={[
+              { required: false, message: "Please select a subcategory" }
+            ]}
+          >
+            <Select
+              placeholder="Select a subcategory"
+              disabled={!selectedCategory}
+            >
+              {filteredSubCategories.map((sub: any) => (
+                <Select.Option
+                  key={sub.subcategory_id}
+                  value={sub.subcategory_id}
+                >
+                  {sub.subcategory_name}
+                </Select.Option>
+              ))}
+            </Select>
+          </Form.Item>
+
+          <Form.Item
             label="Expense Description"
             name="expense_description"
             rules={[
@@ -460,20 +556,23 @@ export default function Expenses() {
           >
             <Select>
               <Select.Option value="Cash">Cash</Select.Option>
-              <Select.Option value="Bank Transfer">Bank Transfer</Select.Option>
+              <Select.Option value="OnlineBankTransfer">
+                Bank Transfer
+              </Select.Option>
               <Select.Option value="UPI">UPI / QR Code</Select.Option>
               <Select.Option value="Cheque">Cheque</Select.Option>
             </Select>
           </Form.Item>
+
           <Form.Item
             label="Expense Status"
             name="expense_status"
             rules={[{ required: true, message: "Select payment mode used" }]}
           >
             <Select>
-              <Select.Option value="paid">Paid</Select.Option>
-              <Select.Option value="pending">Pending</Select.Option>
-              <Select.Option value="cancelled">Cancelled</Select.Option>
+              <Select.Option value="Paid">Paid</Select.Option>
+              <Select.Option value="Pending">Pending</Select.Option>
+              <Select.Option value="Cancelled">Cancelled</Select.Option>
             </Select>
           </Form.Item>
 
@@ -483,6 +582,40 @@ export default function Expenses() {
             rules={[{ required: true, message: "Select transaction date" }]}
           >
             <DatePicker style={{ width: "100%" }} format="YYYY-MM-DD" />
+          </Form.Item>
+        </Form>
+      </Modal>
+
+      {/* REVIEW MODAL */}
+      <Modal
+        title="Add Expense Review"
+        open={isReviewModalOpen}
+        onOk={handleSubmitReview}
+        onCancel={handleCancelReviewModal}
+        okText="Submit Review"
+        destroyOnClose
+      >
+        <Form form={reviewForm} layout="vertical" style={{ marginTop: "16px" }}>
+          <Form.Item
+            label="Review Status"
+            name="review_status"
+            rules={[{ required: true, message: "Please select review status" }]}
+          >
+            <Select placeholder="Select review status">
+              <Select.Option value="yes">Yes</Select.Option>
+              <Select.Option value="no">No</Select.Option>
+            </Select>
+          </Form.Item>
+
+          <Form.Item
+            label="Treasurer Remarks"
+            name="treasurer_remarks"
+            rules={[{ required: true, message: "Please enter remarks" }]}
+          >
+            <TextArea
+              rows={4}
+              placeholder="Enter your remarks for this expense review"
+            />
           </Form.Item>
         </Form>
       </Modal>

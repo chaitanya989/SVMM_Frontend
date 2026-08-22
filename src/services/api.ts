@@ -54,7 +54,7 @@ export const api = createApi({
       query: (id) => ({ url: `/api/users/${id}`, method: 'DELETE' })
     }),
     // Categories
-    getCategories: builder.query<{ categories: unknown[] }, void>({
+    getCategories: builder.query<{ data: unknown[] }, void>({
       query: () => ({ url: '/api/categories', method: 'GET' })
     }),
     getCategoryById: builder.query<{ category: unknown }, number>({
@@ -70,7 +70,7 @@ export const api = createApi({
       query: (id) => ({ url: `/api/categories/${id}`, method: 'DELETE' })
     }),
     // SubCategories
-    getSubCategories: builder.query<{ subcategories: unknown[] }, void>({
+    getSubCategories: builder.query<{ data: unknown[] }, void>({
       query: () => ({ url: '/api/subcategories', method: 'GET' })
     }),
     getSubCategoryById: builder.query<{ subcategory: unknown }, number>({
@@ -169,10 +169,10 @@ export const api = createApi({
     }),
 
     reviewExpense: builder.mutation({
-      query: ({ id, approved }) => ({
-        url: `/api/expenses/${id}`,
+      query: ({ id, ...payload }) => ({
+        url: `/api/expenses/${id}/review`,
         method: 'PUT',
-        data: { approved },
+        data: payload,
       }),
       invalidatesTags: ['Expense'],
     }),
