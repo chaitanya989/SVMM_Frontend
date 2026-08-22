@@ -91,6 +91,18 @@ export const api = createApi({
     getPermissionById: builder.query<{ permission: unknown }, number>({
       query: (id) => ({ url: `/api/permissions/${id}`, method: 'GET' })
     }),
+    createPermission: builder.mutation<{ permission: unknown }, { permission_name: string; permission_description?: string }>({
+      query: (data) => ({ url: '/api/permissions', method: 'POST', data }),
+      invalidatesTags: ['Permission']
+    }),
+    updatePermission: builder.mutation<{ permission: unknown }, { id: number; permission_name?: string; permission_description?: string }>({
+      query: ({ id, ...data }) => ({ url: `/api/permissions/${id}`, method: 'PUT', data }),
+      invalidatesTags: ['Permission']
+    }),
+    deletePermission: builder.mutation<{ message: string }, number>({
+      query: (id) => ({ url: `/api/permissions/${id}`, method: 'DELETE' }),
+      invalidatesTags: ['Permission']
+    }),
     getRolePermissions: builder.query<any, number>({
       query: (roleId) => ({ url: `/api/roles/${roleId}/permissions`, method: 'GET' }),
       providesTags: ['Role']
@@ -146,6 +158,23 @@ export const api = createApi({
       }),
       invalidatesTags: ['Expense'],
     }),
+    updateExpense: builder.mutation({
+      query: ({ id, ...payload }) => ({
+        url: `api/expenses/${id}`,
+        method: 'PUT',
+        data: payload,
+      }),
+      invalidatesTags: ['Expense'],
+    }),
+
+    reviewExpense: builder.mutation({
+      query: ({ id, approved }) => ({
+        url: `/api/expenses/${id}`,
+        method: 'PUT',
+        data: { approved },
+      }),
+      invalidatesTags: ['Expense'],
+    }),
     deleteExpense: builder.mutation<any, number>({
       query: (id) => ({
         url: `/api/expenses/${id}`,
@@ -183,6 +212,9 @@ export const {
   useDeleteSubCategoryMutation,
   useGetPermissionsQuery,
   useGetPermissionByIdQuery,
+  useCreatePermissionMutation,
+  useUpdatePermissionMutation,
+  useDeletePermissionMutation,
   useGetRolePermissionsQuery,
   useUpdateRolePermissionsMutation,
   useGetDonationsQuery,
@@ -190,5 +222,7 @@ export const {
   useDeleteDonationMutation,
   useGetExpensesQuery,
   useCreateExpenseMutation,
+  useUpdateExpenseMutation,
   useDeleteExpenseMutation,
+  useReviewExpenseMutation,
 } = api

@@ -9,7 +9,8 @@ import {
   InputNumber,
   DatePicker,
   message,
-  TablePaginationConfig
+  TablePaginationConfig,
+  Select
 } from "antd";
 import { PlusOutlined, EyeOutlined, DeleteOutlined } from "@ant-design/icons";
 import {
@@ -26,6 +27,12 @@ interface Donation {
   amount: number;
   donation_date: string;
   notes?: string;
+  address?: string;
+  email?: string;
+  mobile_number?: string;
+  payment_method?: string;
+  receiver_id?: number;
+  receiver_name?: string;
 }
 
 export default function Donations() {
@@ -227,7 +234,29 @@ export default function Donations() {
           >
             <Input placeholder="E.g. Rajesh Kumar or Anonymous" />
           </Form.Item>
-
+          <Form.Item
+            label="Email"
+            name="email"
+            rules={[
+              { required: true, message: "Please enter email" },
+              { type: "email", message: "Please enter a valid email" }
+            ]}
+          >
+            <Input placeholder="Enter email" />
+          </Form.Item>
+          <Form.Item label="Mobile Number" name="mobile_number">
+            <Input placeholder="Enter mobile number" />
+          </Form.Item>
+          <Form.Item
+            label="Address"
+            name="address"
+            rules={[
+              { required: true, message: "Please enter address" },
+              { type: "email", message: "Please enter a valid input" }
+            ]}
+          >
+            <Input placeholder="Enter address" />
+          </Form.Item>
           <Form.Item
             label="Amount"
             name="donation_amount"
@@ -246,7 +275,14 @@ export default function Donations() {
             ]}
             initialValue="Cash"
           >
-            <Input placeholder="Cash, Cheque, Online, UPI" />
+            <Select>
+              <Select.Option value="Cash">Cash</Select.Option>
+              <Select.Option value="Online Bank Transfer">
+                Bank Transfer
+              </Select.Option>
+              <Select.Option value="UPI">UPI / QR Code</Select.Option>
+              <Select.Option value="Cheque">Cheque</Select.Option>
+            </Select>
           </Form.Item>
 
           <Form.Item

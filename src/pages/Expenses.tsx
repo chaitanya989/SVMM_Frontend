@@ -12,10 +12,18 @@ import {
   message,
   TablePaginationConfig
 } from "antd";
-import { PlusOutlined, EditOutlined, DeleteOutlined } from "@ant-design/icons";
+import {
+  PlusOutlined,
+  EditOutlined,
+  CheckCircleOutlined,
+  CloseCircleOutlined,
+  DeleteOutlined
+} from "@ant-design/icons";
 import {
   useGetExpensesQuery,
   useCreateExpenseMutation,
+  useUpdateExpenseMutation, // <-- Used for updating single or multiple record statuses
+  useReviewExpenseMutation,
   useDeleteExpenseMutation
 } from "../services/api";
 import { useState, useEffect } from "react";
@@ -28,11 +36,17 @@ interface Expense {
   expense_date: string;
   category_name?: string;
   expence_payment_method: string;
+  expense_status?: "paid" | "cancelled" | "pending";
+  review_status?: "yes" | "no" | null;
 }
 
 export default function Expenses() {
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [editingRecord, setEditingRecord] = useState<Expense | null>(null);
   const [form] = Form.useForm();
+
+  // Selection State for Checkboxes
+  const [selectedRowKeys, setSelectedRowKeys] = useState<React.Key[]>([]);
 
   // Controlled Pagination States
   const [page, setPage] = useState(1);
@@ -49,8 +63,10 @@ export default function Expenses() {
     isFetching
   } = useGetExpensesQuery({ page });
   const [createExpense, { isLoading: isCreating }] = useCreateExpenseMutation();
+  const [updateExpense, { isLoading: isUpdating }] = useUpdateExpenseMutation();
+  const [reviewExpense, { isLoading: isReviewing }] =
+    useReviewExpenseMutation();
   const [deleteExpense] = useDeleteExpenseMutation();
-
   // Extract array data safely checking for nested back-end data wrappers
   const expenses =
     responseData?.data?.data && Array.isArray(responseData.data.data)
@@ -59,6 +75,7 @@ export default function Expenses() {
         ? responseData.data
         : [];
 
+  // Keep pagination metadata synced completely from Server API
   useEffect(() => {
     const paginationData =
       responseData?.data?.pagination || responseData?.pagination;
@@ -69,16 +86,128 @@ export default function Expenses() {
         total: paginationData.totalItems
       }));
     }
-  }, [responseData]);
+    setSelectedRowKeys([]);
+    if (editingRecord) {
+      form.setFieldsValue({
+        expense_description: editingRecord.expense_description,
+        expense_amount: editingRecord.expense_amount,
+        expence_payment_method: editingRecord.expence_payment_method,
+        expense_date: editingRecord.expense_date
+          ? dayjs(editingRecord.expense_date)
+          : null
+      });
+    } else {
+      form.resetFields();
+    }
+  }, [responseData, page, editingRecord, form]);
 
   const handleTableChange = (paginationConfig: TablePaginationConfig): void => {
     const nextEvtPage = paginationConfig.current || 1;
     setPage(nextEvtPage);
+    setPagination((prev) => ({ ...prev, current: nextEvtPage }));
+  };
+
+  // Checkbox Selection Configuration Object
+  const rowSelection = {
+    selectedRowKeys,
+    onChange: (newSelectedRowKeys: React.Key[]) => {
+      setSelectedRowKeys(newSelectedRowKeys);
+    }
   };
 
   const handleOpenAddModal = () => {
+    setEditingRecord(null);
     form.resetFields();
     setIsModalOpen(true);
+  };
+
+  const handleOpenEditModal = (record: Expense) => {
+    setEditingRecord(record);
+    setIsModalOpen(true);
+  };
+
+  const handleCancelModal = () => {
+    setIsModalOpen(false);
+    setEditingRecord(null);
+    form.resetFields();
+  };
+
+  const handleSingleReview = async (id: number, status: "Yes" | "No") => {
+    const isApproved = status === "Yes";
+
+    try {
+      await reviewExpense({ id, approved: isApproved }).unwrap();
+      message.success(`Record updated successfully`);
+    } catch (error: any) {
+      message.error(error?.data?.message || "Failed to update review status");
+    }
+  };
+
+  // 3. Map Bulk Review to loop through your selections using the boolean flag
+  const handleBulkReview = (status: "Yes" | "No") => {
+    const isApproved = status === "Yes";
+
+    Modal.confirm({
+      title: `Review Confirmation`,
+      content: `Are you sure you want to mark all ${selectedRowKeys.length} selected records?`,
+      okText: `Confirm`,
+      cancelText: "Cancel",
+      onOk: async () => {
+        try {
+          await Promise.all(
+            selectedRowKeys.map((id) =>
+              reviewExpense({
+                id: id as number,
+                approved: isApproved
+              }).unwrap()
+            )
+          );
+          message.success(
+            `Successfully updated ${selectedRowKeys.length} records`
+          );
+          setSelectedRowKeys([]);
+        } catch (error: any) {
+          message.error("Failed to process some operational review updates");
+        }
+      }
+    });
+  };
+
+  const handleSubmit = async () => {
+    try {
+      const values = await form.validateFields();
+
+      const payload = {
+        expense_description: values.expense_description,
+        expense_amount: Number(values.expense_amount),
+        expense_date: values.expense_date.format("YYYY-MM-DD"),
+        expence_payment_method: values.expence_payment_method,
+        category_id: values.category_id || null,
+        review_status: values.review_status || "pending",
+        expense_status: values.expense_status || "pending"
+      };
+      console.log("Payload:", payload);
+      if (editingRecord) {
+        await updateExpense({
+          id: editingRecord.expense_id,
+          ...payload
+        }).unwrap();
+        message.success("Expense record updated successfully");
+      } else {
+        await createExpense(payload).unwrap();
+        message.success("Expense recorded successfully");
+      }
+
+      setIsModalOpen(false);
+      setEditingRecord(null);
+      form.resetFields();
+    } catch (error: any) {
+      const backendError =
+        error?.data?.code?.[0]?.message ||
+        error?.data?.message ||
+        "Operation failed";
+      message.error(backendError);
+    }
   };
 
   const handleDelete = async (id: number) => {
@@ -98,34 +227,6 @@ export default function Expenses() {
       }
     });
   };
-
-  const handleSubmit = async () => {
-    try {
-      const values = await form.validateFields();
-
-      const payload = {
-        expense_description: values.expense_description,
-        expense_amount: Number(values.expense_amount),
-        expense_date: values.expense_date.format("YYYY-MM-DD"),
-        expence_payment_method: values.expence_payment_method,
-        category_id: values.category_id || null
-      };
-
-      console.log("payload", payload);
-
-      await createExpense(payload).unwrap();
-      message.success("Expense recorded successfully");
-      setIsModalOpen(false);
-      form.resetFields();
-    } catch (error: any) {
-      const backendError =
-        error?.data?.code?.[0]?.message ||
-        error?.data?.message ||
-        "Operation failed";
-      message.error(backendError);
-    }
-  };
-
   const columns = [
     {
       title: "Expense ID",
@@ -163,29 +264,67 @@ export default function Expenses() {
       key: "expence_payment_method"
     },
     {
+      title: "Expense Status",
+      dataIndex: "expense_status",
+      key: "expense_status"
+    },
+    {
+      title: "Reviewed",
+      dataIndex: "review_status",
+      key: "review_status",
+      render: (status: string, record: Expense) => {
+        let color = "#faad14";
+        if (status === "Yes") color = "#52c41a";
+        if (status === "No") color = "#f5222d";
+        return (
+          <div style={{ color, fontWeight: 600 }}>
+            {status === null ? (
+              <span>
+                <Button
+                  type="link"
+                  size="small"
+                  style={{ color: "#52c41a", padding: 0, margin: "0 4px 0 0" }}
+                  icon={<CheckCircleOutlined />}
+                  onClick={() => handleSingleReview(record.expense_id, "Yes")}
+                >
+                  Yes
+                </Button>
+                <Button
+                  type="link"
+                  size="small"
+                  danger
+                  style={{ padding: 0 }}
+                  icon={<CloseCircleOutlined />}
+                  onClick={() => handleSingleReview(record.expense_id, "No")}
+                >
+                  No
+                </Button>
+              </span>
+            ) : (
+              status
+            )}
+          </div>
+        );
+      }
+    },
+    {
       title: "Action",
       key: "action",
-      width: 150,
+      width: 240,
       render: (_: any, record: Expense) => (
-        <Space>
+        <Space size="middle">
           <Button
             type="default"
             size="small"
             icon={<EditOutlined />}
-            onClick={() =>
-              message.info("Edit functionality matching route updates")
-            }
-          >
-            Edit
-          </Button>
+            onClick={() => handleOpenEditModal(record)}
+          />
           <Button
             danger
             size="small"
             icon={<DeleteOutlined />}
             onClick={() => handleDelete(record.expense_id)}
-          >
-            Delete
-          </Button>
+          />
         </Space>
       )
     }
@@ -201,7 +340,7 @@ export default function Expenses() {
           alignItems: "center"
         }}
       >
-        <h1 style={{ margin: 0 }}>Expenses</h1>
+        <h1 style={{ margin: 0 }}>Expenses Management</h1>
         <Button
           type="primary"
           icon={<PlusOutlined />}
@@ -211,25 +350,68 @@ export default function Expenses() {
         </Button>
       </div>
 
+      {/* MULTI-RECORD REVIEW ACTION BAR */}
+      {selectedRowKeys.length > 0 && (
+        <div
+          style={{
+            marginBottom: "16px",
+            padding: "12px 16px",
+            background: "#f0f5ff",
+            border: "1px solid #adc6ff",
+            borderRadius: "4px",
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center"
+          }}
+        >
+          <span style={{ color: "#2f54eb", fontWeight: 500 }}>
+            {selectedRowKeys.length} items checked for auditing
+          </span>
+          <Space>
+            <span>Mark Reviewed:</span>
+            <Button
+              type="primary"
+              style={{ backgroundColor: "#52c41a", borderColor: "#52c41a" }}
+              icon={<CheckCircleOutlined />}
+              onClick={() => handleBulkReview("Yes")}
+            >
+              Yes
+            </Button>
+            <Button
+              type="primary"
+              danger
+              icon={<CloseCircleOutlined />}
+              onClick={() => handleBulkReview("No")}
+            >
+              No
+            </Button>
+          </Space>
+        </div>
+      )}
+
       <Card styles={{ body: { padding: 0 } }}>
         <Table
+          rowSelection={rowSelection}
           columns={columns}
           dataSource={expenses}
-          loading={isLoading}
+          loading={isLoading || isFetching || isUpdating}
           rowKey="expense_id"
           pagination={pagination}
           onChange={handleTableChange}
         />
       </Card>
 
-      {/* ADD EXPENSE MODAL */}
       <Modal
-        title="Log New Operational Expense"
+        title={
+          editingRecord
+            ? "Modify Operational Expense Record"
+            : "Log New Operational Expense"
+        }
         open={isModalOpen}
         onOk={handleSubmit}
-        confirmLoading={isCreating}
-        onCancel={() => setIsModalOpen(false)}
-        okText="Save Expense"
+        confirmLoading={isCreating || isUpdating}
+        onCancel={handleCancelModal}
+        okText={editingRecord ? "Update Record" : "Save Expense"}
         destroyOnHidden
         forceRender
       >
@@ -237,7 +419,10 @@ export default function Expenses() {
           form={form}
           layout="vertical"
           style={{ marginTop: "16px" }}
-          initialValues={{ expence_payment_method: "Cash" }}
+          initialValues={{
+            expence_payment_method: "Cash",
+            expense_date: dayjs()
+          }}
         >
           <Form.Item
             label="Expense Description"
@@ -275,11 +460,20 @@ export default function Expenses() {
           >
             <Select>
               <Select.Option value="Cash">Cash</Select.Option>
-              <Select.Option value="Online Bank Transfer">
-                Bank Transfer
-              </Select.Option>
+              <Select.Option value="Bank Transfer">Bank Transfer</Select.Option>
               <Select.Option value="UPI">UPI / QR Code</Select.Option>
               <Select.Option value="Cheque">Cheque</Select.Option>
+            </Select>
+          </Form.Item>
+          <Form.Item
+            label="Expense Status"
+            name="expense_status"
+            rules={[{ required: true, message: "Select payment mode used" }]}
+          >
+            <Select>
+              <Select.Option value="paid">Paid</Select.Option>
+              <Select.Option value="pending">Pending</Select.Option>
+              <Select.Option value="cancelled">Cancelled</Select.Option>
             </Select>
           </Form.Item>
 
@@ -287,7 +481,6 @@ export default function Expenses() {
             label="Expense Date"
             name="expense_date"
             rules={[{ required: true, message: "Select transaction date" }]}
-            initialValue={dayjs()}
           >
             <DatePicker style={{ width: "100%" }} format="YYYY-MM-DD" />
           </Form.Item>

@@ -1,68 +1,239 @@
-import { Card, Table } from 'antd'
-import { useGetPermissionsQuery, useProfileQuery, useGetRolePermissionsQuery } from '../services/api'
+import { Card, Table, Button, Space, Modal, Form, Input, message } from "antd";
+import { PlusOutlined, EditOutlined, DeleteOutlined } from "@ant-design/icons";
+import {
+  useGetPermissionsQuery,
+  useProfileQuery,
+  useGetRolePermissionsQuery,
+  useCreatePermissionMutation,
+  useUpdatePermissionMutation,
+  useDeletePermissionMutation
+} from "../services/api";
+import { useState } from "react";
+
+interface Permission {
+  permission_id: number;
+  permission_name: string;
+  permission_description: string;
+}
 
 export default function Permissions() {
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [editingPermission, setEditingPermission] = useState<Permission | null>(
+    null
+  );
+  const [form] = Form.useForm();
+
   // 1. Fetch active authentication profiles
-  const { data: profileData, isLoading: isProfileLoading } = useProfileQuery()
-  
-  const currentUserRole = profileData?.data?.role_name || profileData?.role_name || ''
-  const currentUserRoleId = profileData?.data?.user_role || profileData?.user_role || 0
-  const isAdmin = currentUserRole.toLowerCase() === 'admin'
+  const { data: profileData, isLoading: isProfileLoading } = useProfileQuery();
+
+  const currentUserRole =
+    profileData?.data?.role_name || profileData?.role_name || "";
+  const currentUserRoleId =
+    profileData?.data?.user_role || profileData?.user_role || 0;
+  const isAdmin = currentUserRole.toLowerCase() === "admin";
 
   // 2. Fetch the appropriate data slice conditionally based on identity
-  const { data: allPermsData, isLoading: isAllPermsLoading } = useGetPermissionsQuery(undefined, { skip: !isAdmin })
-  const { data: basicUserPermsData, isLoading: isRolePermsLoading } = useGetRolePermissionsQuery(currentUserRoleId, { skip: isAdmin || !currentUserRoleId })
+  const { data: allPermsData, isLoading: isAllPermsLoading } =
+    useGetPermissionsQuery(undefined, { skip: !isAdmin });
+  const { data: basicUserPermsData, isLoading: isRolePermsLoading } =
+    useGetRolePermissionsQuery(currentUserRoleId, {
+      skip: isAdmin || !currentUserRoleId
+    });
 
   // 3. Resolve active rows matrix defensively
-  const activePayload = isAdmin ? allPermsData : basicUserPermsData
-  const permissions = activePayload?.data && Array.isArray(activePayload.data)
-    ? activePayload.data
-    : Array.isArray(activePayload) ? activePayload : []
+  const activePayload = isAdmin ? allPermsData : basicUserPermsData;
+  const permissions =
+    activePayload?.data && Array.isArray(activePayload.data)
+      ? activePayload.data
+      : Array.isArray(activePayload)
+        ? activePayload
+        : [];
+
+  // Mutations
+  const [createPermission] = useCreatePermissionMutation();
+  const [updatePermission] = useUpdatePermissionMutation();
+  const [deletePermission] = useDeletePermissionMutation();
+
+  const handleAdd = () => {
+    setEditingPermission(null);
+    form.resetFields();
+    setIsModalOpen(true);
+  };
+
+  const handleEdit = (record: Permission) => {
+    setEditingPermission(record);
+    form.setFieldsValue({
+      permission_name: record.permission_name,
+      permission_description: record.permission_description
+    });
+    setIsModalOpen(true);
+  };
+
+  const handleDelete = async (id: number) => {
+    Modal.confirm({
+      title: "Are you sure you want to delete this permission?",
+      content: "This action cannot be undone.",
+      okText: "Yes",
+      okType: "danger",
+      cancelText: "No",
+      onOk: async () => {
+        try {
+          await deletePermission(id).unwrap();
+          message.success("Permission deleted successfully");
+        } catch (error: any) {
+          message.error(error?.data?.message || "Failed to delete permission");
+        }
+      }
+    });
+  };
+
+  const handleSubmit = async () => {
+    try {
+      const values = await form.validateFields();
+      if (editingPermission) {
+        await updatePermission({
+          id: editingPermission.permission_id,
+          ...values
+        }).unwrap();
+        message.success("Permission updated successfully");
+      } else {
+        await createPermission(values).unwrap();
+        message.success("Permission created successfully");
+      }
+      setIsModalOpen(false);
+      form.resetFields();
+    } catch (error: any) {
+      message.error(error?.data?.message || "Operation failed");
+    }
+  };
 
   const columns = [
     {
-      title: 'Permission ID',
-      dataIndex: 'permission_id',
-      key: 'permission_id',
-      width: 150,
+      title: "Permission ID",
+      dataIndex: "permission_id",
+      key: "permission_id",
+      width: 120
     },
     {
-      title: 'Permission Name',
-      dataIndex: 'permission_name',
-      key: 'permission_name',
+      title: "Permission Name",
+      dataIndex: "permission_name",
+      key: "permission_name",
       width: 250,
-      render: (text: string) => <strong style={{ color: '#1890ff' }}>{text}</strong>
+      render: (text: string) => (
+        <strong style={{ color: "#1890ff" }}>{text}</strong>
+      )
     },
     {
-      title: 'Description',
-      dataIndex: 'permission_description',
-      key: 'permission_description',
+      title: "Description",
+      dataIndex: "permission_description",
+      key: "permission_description"
     },
-  ]
+    ...(isAdmin
+      ? [
+          {
+            title: "Action",
+            key: "action",
+            width: 180,
+            render: (_: any, record: Permission) => (
+              <Space>
+                <Button
+                  type="primary"
+                  size="small"
+                  icon={<EditOutlined />}
+                  onClick={() => handleEdit(record)}
+                >
+                  Edit
+                </Button>
+                <Button
+                  danger
+                  size="small"
+                  icon={<DeleteOutlined />}
+                  onClick={() => handleDelete(record.permission_id)}
+                >
+                  Delete
+                </Button>
+              </Space>
+            )
+          }
+        ]
+      : [])
+  ];
 
   return (
     <div>
-      <div style={{ marginBottom: '20px' }}>
-        <h1 style={{ margin: 0 }}>
-          {isAdmin ? 'System Master Permissions' : 'Your App Permissions'}
-        </h1>
-        <p style={{ color: '#8c8c8c', marginTop: '4px', fontSize: '14px' }}>
-          {isAdmin 
-            ? 'Global access matrix registry management core.' 
-            : `Reviewing active access controls assigned to your profile tier [${currentUserRole}].`
-          }
-        </p>
+      <div
+        style={{
+          marginBottom: "20px",
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "center"
+        }}
+      >
+        <div>
+          <h1 style={{ margin: 0 }}>
+            {isAdmin ? "System Master Permissions" : "Your App Permissions"}
+          </h1>
+          <p
+            style={{
+              color: "#8c8c8c",
+              marginTop: "4px",
+              fontSize: "14px",
+              marginBottom: 0
+            }}
+          >
+            {isAdmin
+              ? "Global access matrix registry management core."
+              : `Reviewing active access controls assigned to your profile tier [${currentUserRole}].`}
+          </p>
+        </div>
+        {isAdmin && (
+          <Button type="primary" icon={<PlusOutlined />} onClick={handleAdd}>
+            Add Permission
+          </Button>
+        )}
       </div>
-      
+
       <Card styles={{ body: { padding: 0 } }}>
-        <Table 
-          columns={columns} 
-          dataSource={permissions} 
-          loading={isProfileLoading || isAllPermsLoading || isRolePermsLoading} 
+        <Table
+          columns={columns}
+          dataSource={permissions}
+          loading={isProfileLoading || isAllPermsLoading || isRolePermsLoading}
           rowKey="permission_id"
           pagination={{ defaultPageSize: 10 }}
         />
       </Card>
+
+      <Modal
+        title={editingPermission ? "Edit Permission" : "Add Permission"}
+        open={isModalOpen}
+        onOk={handleSubmit}
+        onCancel={() => {
+          setIsModalOpen(false);
+          form.resetFields();
+        }}
+        okText={editingPermission ? "Update" : "Create"}
+        destroyOnHidden
+        forceRender
+      >
+        <Form form={form} layout="vertical" style={{ marginTop: "16px" }}>
+          <Form.Item
+            label="Permission Name"
+            name="permission_name"
+            rules={[
+              { required: true, message: "Please enter permission name" }
+            ]}
+          >
+            <Input placeholder="Enter permission name" />
+          </Form.Item>
+
+          <Form.Item label="Description" name="permission_description">
+            <Input.TextArea
+              rows={4}
+              placeholder="Enter permission description"
+            />
+          </Form.Item>
+        </Form>
+      </Modal>
     </div>
-  )
+  );
 }
