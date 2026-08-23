@@ -269,7 +269,7 @@ export default function Login() {
                     fontSize: "16px",
                     border: "none",
                     background:
-                      "linear-gradient(90deg,rgba(212, 112, 25, 1) 0%, rgba(212, 78, 25, 1) 88%)",
+                      "linear-gradient(90deg,rgba(241, 101, 240, 1) 0%, rgba(255, 142, 88, 1) 88%)",
                     boxShadow: "0 10px 24px rgba(119, 54, 67, 0.28)"
                   }}
                 >
