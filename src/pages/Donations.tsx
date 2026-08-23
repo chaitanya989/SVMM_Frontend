@@ -20,6 +20,9 @@ import {
 } from "../services/api";
 import { useState, useEffect } from "react";
 import dayjs from "dayjs";
+import { hasPermission } from "@/util/common.util";
+import { Permission } from "@/constants";
+import { useAppSelector } from "@/app/hooks";
 
 interface Donation {
   donation_id: number;
@@ -61,6 +64,9 @@ export default function Donations() {
   const [createDonation, { isLoading: isCreating }] =
     useCreateDonationMutation();
   const [deleteDonation] = useDeleteDonationMutation();
+  const userPermissions = useAppSelector(
+    (state) => state.auth.user?.permissions || []
+  );
 
   const donations =
     responseData?.data?.data && Array.isArray(responseData.data.data)
@@ -183,22 +189,26 @@ export default function Donations() {
       width: 200,
       render: (_: any, record: Donation) => (
         <Space>
-          <Button
-            type="primary"
-            size="small"
-            icon={<EyeOutlined />}
-            onClick={() => handleViewDetails(record)}
-          >
-            View
-          </Button>
-          <Button
-            danger
-            size="small"
-            icon={<DeleteOutlined />}
-            onClick={() => handleDelete(record.donation_id)}
-          >
-            Delete
-          </Button>
+          {hasPermission(userPermissions, Permission.DONATION_VIEW) && (
+            <Button
+              type="primary"
+              size="small"
+              icon={<EyeOutlined />}
+              onClick={() => handleViewDetails(record)}
+            >
+              View
+            </Button>
+          )}
+          {hasPermission(userPermissions, Permission.DONATION_DELETE) && (
+            <Button
+              danger
+              size="small"
+              icon={<DeleteOutlined />}
+              onClick={() => handleDelete(record.donation_id)}
+            >
+              Delete
+            </Button>
+          )}
         </Space>
       )
     }
@@ -215,13 +225,15 @@ export default function Donations() {
         }}
       >
         <h1 style={{ margin: 0 }}>Donations</h1>
-        <Button
-          type="primary"
-          icon={<PlusOutlined />}
-          onClick={handleOpenAddModal}
-        >
-          Add Donation
-        </Button>
+        {hasPermission(userPermissions, Permission.DONATION_ADD) && (
+          <Button
+            type="primary"
+            icon={<PlusOutlined />}
+            onClick={handleOpenAddModal}
+          >
+            Add Donation
+          </Button>
+        )}
       </div>
 
       <Card styles={{ body: { padding: 0 } }}>

@@ -9,6 +9,9 @@ import {
   useDeletePermissionMutation
 } from "../services/api";
 import { useState } from "react";
+import { useAppSelector } from "@/app/hooks";
+import { hasPermission } from "@/util/common.util";
+import { Permission } from "@/constants";
 
 interface Permission {
   permission_id: number;
@@ -59,6 +62,9 @@ export default function Permissions() {
   const [createPermission] = useCreatePermissionMutation();
   const [updatePermission] = useUpdatePermissionMutation();
   const [deletePermission] = useDeletePermissionMutation();
+  const userPermissions = useAppSelector(
+    (state: any) => state.auth.user?.permissions || []
+  );
 
   const handleAdd = () => {
     setEditingPermission(null);
@@ -146,22 +152,29 @@ export default function Permissions() {
             width: 180,
             render: (_: any, record: Permission) => (
               <Space>
-                <Button
-                  type="primary"
-                  size="small"
-                  icon={<EditOutlined />}
-                  onClick={() => handleEdit(record)}
-                >
-                  Edit
-                </Button>
-                <Button
-                  danger
-                  size="small"
-                  icon={<DeleteOutlined />}
-                  onClick={() => handleDelete(record.permission_id)}
-                >
-                  Delete
-                </Button>
+                {hasPermission(userPermissions, Permission.PERMISSION_EDIT) && (
+                  <Button
+                    type="primary"
+                    size="small"
+                    icon={<EditOutlined />}
+                    onClick={() => handleEdit(record)}
+                  >
+                    Edit
+                  </Button>
+                )}
+                {hasPermission(
+                  userPermissions,
+                  Permission.PERMISSION_DELETE
+                ) && (
+                  <Button
+                    danger
+                    size="small"
+                    icon={<DeleteOutlined />}
+                    onClick={() => handleDelete(record.permission_id)}
+                  >
+                    Delete
+                  </Button>
+                )}
               </Space>
             )
           }
@@ -196,7 +209,7 @@ export default function Permissions() {
               : `Reviewing active access controls assigned to your profile tier [${currentUserRole}].`}
           </p>
         </div>
-        {isAdmin && (
+        {hasPermission(userPermissions, Permission.PERMISSION_ADD) && (
           <Button type="primary" icon={<PlusOutlined />} onClick={handleAdd}>
             Add Permission
           </Button>

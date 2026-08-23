@@ -32,6 +32,9 @@ import {
 } from "../services/api";
 import { useState, useEffect } from "react";
 import dayjs from "dayjs";
+import { useAppSelector } from "@/app/hooks";
+import { hasPermission } from "@/util/common.util";
+import { Permission } from "@/constants";
 
 interface Expense {
   expense_id: number;
@@ -77,6 +80,9 @@ export default function Expenses() {
   const [reviewExpense, { isLoading: isReviewing }] =
     useReviewExpenseMutation();
   const [deleteExpense] = useDeleteExpenseMutation();
+  const userPermissions = useAppSelector(
+    (state: any) => state.auth.user?.permissions || []
+  );
 
   // Categories and Subcategories
   const { data: categoriesData } = useGetCategoriesQuery();
@@ -367,18 +373,26 @@ export default function Expenses() {
               Add Review
             </Button>
           )}
-          <Button
-            type="default"
-            size="small"
-            icon={<EditOutlined />}
-            onClick={() => handleOpenEditModal(record)}
-          />
-          <Button
-            danger
-            size="small"
-            icon={<DeleteOutlined />}
-            onClick={() => handleDelete(record.expense_id)}
-          />
+          {hasPermission(userPermissions, Permission.EXPENSE_EDIT) && (
+            <Button
+              type="default"
+              size="small"
+              icon={<EditOutlined />}
+              onClick={() => handleOpenEditModal(record)}
+            >
+              Edit
+            </Button>
+          )}
+          {hasPermission(userPermissions, Permission.EXPENSE_DELETE) && (
+            <Button
+              danger
+              size="small"
+              icon={<DeleteOutlined />}
+              onClick={() => handleDelete(record.expense_id)}
+            >
+              Delete
+            </Button>
+          )}
         </Space>
       )
     }
@@ -395,13 +409,15 @@ export default function Expenses() {
         }}
       >
         <h1 style={{ margin: 0 }}>Expenses Management</h1>
-        <Button
-          type="primary"
-          icon={<PlusOutlined />}
-          onClick={handleOpenAddModal}
-        >
-          Add Expense
-        </Button>
+        {hasPermission(userPermissions, Permission.EXPENSE_ADD) && (
+          <Button
+            type="primary"
+            icon={<PlusOutlined />}
+            onClick={handleOpenAddModal}
+          >
+            Add Expense
+          </Button>
+        )}
       </div>
 
       {/* MULTI-RECORD REVIEW ACTION BAR */}

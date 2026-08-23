@@ -18,6 +18,9 @@ import {
   useDeleteSubCategoryMutation
 } from "../services/api";
 import { useState } from "react";
+import { useAppSelector } from "@/app/hooks";
+import { hasPermission } from "@/util/common.util";
+import { Permission } from "@/constants";
 
 interface SubCategory {
   subcategory_id: number;
@@ -50,7 +53,9 @@ export default function SubCategories() {
   const [createSubCategory] = useCreateSubCategoryMutation();
   const [updateSubCategory] = useUpdateSubCategoryMutation();
   const [deleteSubCategory] = useDeleteSubCategoryMutation();
-
+  const userPermissions = useAppSelector(
+    (state: any) => state.auth.user?.permissions || []
+  );
   console.log("subCategoriesData", subCategoriesData);
 
   // Defensive array checks to guarantee Ant Design doesn't crash on invalid data structures
@@ -157,22 +162,26 @@ export default function SubCategories() {
       width: 160,
       render: (_: any, record: SubCategory) => (
         <Space>
-          <Button
-            type="primary"
-            size="small"
-            icon={<EditOutlined />}
-            onClick={() => handleEdit(record)}
-          >
-            Edit
-          </Button>
-          <Button
-            danger
-            size="small"
-            icon={<DeleteOutlined />}
-            onClick={() => handleDelete(record.subcategory_id)}
-          >
-            Delete
-          </Button>
+          {hasPermission(userPermissions, Permission.SUBCATEGORY_EDIT) && (
+            <Button
+              type="primary"
+              size="small"
+              icon={<EditOutlined />}
+              onClick={() => handleEdit(record)}
+            >
+              Edit
+            </Button>
+          )}
+          {hasPermission(userPermissions, Permission.SUBCATEGORY_DELETE) && (
+            <Button
+              danger
+              size="small"
+              icon={<DeleteOutlined />}
+              onClick={() => handleDelete(record.subcategory_id)}
+            >
+              Delete
+            </Button>
+          )}
         </Space>
       )
     }
@@ -189,9 +198,11 @@ export default function SubCategories() {
         }}
       >
         <h1 style={{ margin: 0 }}>SubCategories</h1>
-        <Button type="primary" icon={<PlusOutlined />} onClick={handleAdd}>
-          Add SubCategory
-        </Button>
+        {hasPermission(userPermissions, Permission.SUBCATEGORY_ADD) && (
+          <Button type="primary" icon={<PlusOutlined />} onClick={handleAdd}>
+            Add SubCategory
+          </Button>
+        )}
       </div>
 
       <Card styles={{ body: { padding: 0 } }}>

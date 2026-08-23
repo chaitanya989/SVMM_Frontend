@@ -29,6 +29,9 @@ import {
   useProfileQuery
 } from "../services/api";
 import { useEffect, useState } from "react";
+import { useAppSelector } from "@/app/hooks";
+import { hasPermission } from "@/util/common.util";
+import { Permission } from "@/constants";
 
 interface Role {
   role_id: number;
@@ -78,6 +81,9 @@ export default function Roles() {
   const [deleteRole] = useDeleteRoleMutation();
   const [updateRolePermissions, { isLoading: isSavingPerms }] =
     useUpdateRolePermissionsMutation();
+  const userPermissions = useAppSelector(
+    (state: any) => state.auth.user?.permissions || []
+  );
 
   // Clean data extractors with defensive array guards
   const roles =
@@ -227,30 +233,36 @@ export default function Roles() {
       width: 280,
       render: (_: any, record: Role) => (
         <Space>
-          <Button
-            type="primary"
-            size="small"
-            icon={<EditOutlined />}
-            onClick={() => handleEdit(record)}
-          >
-            Edit
-          </Button>
-          <Button
-            type="dashed"
-            size="small"
-            icon={<SettingOutlined />}
-            onClick={() => handleManagePermissions(record)}
-          >
-            Permissions
-          </Button>
-          <Button
-            danger
-            size="small"
-            icon={<DeleteOutlined />}
-            onClick={() => handleDelete(record.role_id)}
-          >
-            Delete
-          </Button>
+          {hasPermission(userPermissions, Permission.ROLE_EDIT) && (
+            <Button
+              type="primary"
+              size="small"
+              icon={<EditOutlined />}
+              onClick={() => handleEdit(record)}
+            >
+              Edit
+            </Button>
+          )}
+          {hasPermission(userPermissions, Permission.ROLE_EDIT) && (
+            <Button
+              type="dashed"
+              size="small"
+              icon={<SettingOutlined />}
+              onClick={() => handleManagePermissions(record)}
+            >
+              Permissions
+            </Button>
+          )}
+          {hasPermission(userPermissions, Permission.ROLE_DELETE) && (
+            <Button
+              danger
+              size="small"
+              icon={<DeleteOutlined />}
+              onClick={() => handleDelete(record.role_id)}
+            >
+              Delete
+            </Button>
+          )}
         </Space>
       )
     }
@@ -267,9 +279,11 @@ export default function Roles() {
         }}
       >
         <h1 style={{ margin: 0 }}>Roles</h1>
-        <Button type="primary" icon={<PlusOutlined />} onClick={handleAdd}>
-          Add Role
-        </Button>
+        {hasPermission(userPermissions, Permission.ROLE_ADD) && (
+          <Button type="primary" icon={<PlusOutlined />} onClick={handleAdd}>
+            Add Role
+          </Button>
+        )}
       </div>
 
       <Card styles={{ body: { padding: 0 } }}>

@@ -6,6 +6,7 @@ interface User {
   last_name: string
   email: string
   role_name: string
+  permissions: string[]
 }
 
 interface AuthState {
@@ -27,9 +28,9 @@ const authSlice = createSlice({
       state.user = userProfile;
       state.token = action.payload.token || state.token;
       localStorage.setItem('user', JSON.stringify(userProfile))
-  if (action.payload.token) {
-    localStorage.setItem('token', action.payload.token)
-  }
+      if (action.payload.token) {
+        localStorage.setItem('token', action.payload.token)
+      }
     },
     logout: (state) => {
       state.user = null
