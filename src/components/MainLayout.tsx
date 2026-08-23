@@ -69,9 +69,7 @@ export default function MainLayout({ children }: MainLayoutProps) {
 
   // 2. Map structural system access requirements rules onto targets
   const menuItems: CustomMenuItem[] = [
-    getItem("Dashboard", "/dashboard", <DashboardOutlined />, [
-      "view_dashboard"
-    ]),
+    getItem("Dashboard", "/dashboard", <DashboardOutlined />),
     getItem("User", "/users", <UserOutlined />, [Permission.USER_VIEW]),
     getItem("Donation", "/donations", <GiftOutlined />, [
       Permission.DONATION_VIEW

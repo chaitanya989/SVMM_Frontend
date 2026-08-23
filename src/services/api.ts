@@ -41,6 +41,9 @@ export const api = createApi({
     getUsers: builder.query<any, { page?: number }>({
       query: (params) => ({ url: '/api/users', method: 'GET', params })
     }),
+    getActiveUserCount: builder.query<any, { search?: string }>({
+      query: (params) => ({ url: '/api/users/active-count', method: 'GET', params })
+    }),
     getUserById: builder.query<{ user: unknown }, number>({
       query: (id) => ({ url: `/api/users/${id}`, method: 'GET' })
     }),
@@ -127,6 +130,13 @@ export const api = createApi({
       }),
       providesTags: ['Donation'],
     }),
+    getDonationCount: builder.query<any, { year: number }>({
+      query: ({ year }) => ({
+        url: `/api/donations/${year}/count`,
+        method: 'GET',
+      }),
+      providesTags: ['Donation'],
+    }),
     createDonation: builder.mutation<any, any>({
       query: (data) => ({
         url: '/api/donations',
@@ -143,7 +153,6 @@ export const api = createApi({
       }),
       invalidatesTags: ['Donation'],
     }),
-
     deleteDonation: builder.mutation<any, number>({
       query: (id) => ({
         url: `/api/donations/${id}`,
@@ -157,6 +166,13 @@ export const api = createApi({
         url: '/api/expenses',
         method: 'GET',
         params: { page, limit: 10 }
+      }),
+      providesTags: ['Expense'],
+    }),
+    getExpenseCount: builder.query<any, { year: number }>({
+      query: ({ year }) => ({
+        url: `/api/expenses/${year}/count`,
+        method: 'GET',
       }),
       providesTags: ['Expense'],
     }),
@@ -206,6 +222,7 @@ export const {
   useUpdateRoleMutation,
   useDeleteRoleMutation,
   useGetUsersQuery,
+  useGetActiveUserCountQuery,
   useGetUserByIdQuery,
   useCreateUserMutation,
   useUpdateUserMutation,
@@ -228,10 +245,12 @@ export const {
   useGetRolePermissionsQuery,
   useUpdateRolePermissionsMutation,
   useGetDonationsQuery,
+  useGetDonationCountQuery,
   useCreateDonationMutation,
   useUpdateDonationMutation,
   useDeleteDonationMutation,
   useGetExpensesQuery,
+  useGetExpenseCountQuery,
   useCreateExpenseMutation,
   useUpdateExpenseMutation,
   useDeleteExpenseMutation,

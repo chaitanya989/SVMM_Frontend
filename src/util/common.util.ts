@@ -14,3 +14,26 @@ export function hasPermission(userPermissions: string[], required: string | stri
     // If the second parameter is a single string, it just checks if it exists
     return userPermissions.includes(required);
 }
+
+/**
+ * Formats a number with commas as thousand separators
+ * @param value - The number or string to format
+ * @returns Formatted string with commas
+ */
+export const formatNumberWithComma = (value: number | string) => {
+    if (value === null || value === undefined || value === "") return "0";
+    return new Intl.NumberFormat("en-US").format(Number(value));
+};
+
+/**
+ * Formats a number as Indian Rupees (INR) with currency symbol
+ * @param value - The number or string to format
+ * @returns Formatted string with INR currency symbol
+ */
+export const formatCurrencyINR = (value: number | string) => {
+    if (value === null || value === undefined || value === "") return "₹0";
+    return new Intl.NumberFormat("en-IN", {
+        style: "currency",
+        currency: "INR"
+    }).format(Number(value));
+};
