@@ -88,7 +88,7 @@ export default function Login() {
               style={{
                 position: "relative",
                 minHeight: isMobile ? "500px" : "520px",
-                backgroundImage: `linear-gradient(rgba(49, 28, 18, 0.28), rgb(255 142 88 / 28%)), url(${loginLeftImage})`,
+                backgroundImage: `linear-gradient(rgba(241, 101, 240, 0.28), rgb(255 142 88 / 28%)), url(${loginLeftImage})`,
                 backgroundSize: isMobile ? "100% 100%" : "75% 110%",
                 backgroundPosition: "center",
                 padding: isMobile ? "15px" : "40px",
@@ -110,7 +110,8 @@ export default function Login() {
                     lineHeight: isMobile ? 0.8 : 0.5,
                     fontWeight: 700,
                     marginBottom: "18px",
-                    color: "#821717"
+                    color: "#821717",
+                    marginTop: isMobile ? "20px" : "0"
                   }}
                 >
                   श्री विनायक मित्र मंडळ, ट्रस्ट

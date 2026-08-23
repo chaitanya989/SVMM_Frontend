@@ -129,7 +129,7 @@ export default function MainLayout({ children }: MainLayoutProps) {
           marginBottom: "20px"
         }}
       >
-        {!collapsed && "SVMM"}
+        {!collapsed && "श्री विनायक मित्र मंडळ, ट्रस्ट"}
       </div>
       <Menu
         theme="dark"
@@ -192,6 +192,11 @@ export default function MainLayout({ children }: MainLayoutProps) {
                 }
                 onClick={() => setMobileDrawerOpen(!mobileDrawerOpen)}
               />
+            )}
+            {isMobile && (
+              <div style={{ fontSize: "12px", fontWeight: "bold" }}>
+                श्री विनायक मित्र मंडळ, ट्रस्ट
+              </div>
             )}
             {/* Desktop Menu Toggle */}
             {!isMobile && (
