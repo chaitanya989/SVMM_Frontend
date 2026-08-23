@@ -103,7 +103,7 @@ export default function Donations() {
     if (editingRecord) {
       form.setFieldsValue({
         doner_name: editingRecord.doner_name,
-        mobile_number: editingRecord.mobile_number,
+        mobile_number: String(editingRecord.mobile_number),
         address: editingRecord.address,
         donation_amount: Number(editingRecord.donation_amount),
         payment_method: editingRecord.payment_method || "Cash",
@@ -333,7 +333,7 @@ export default function Donations() {
             rules={[
               { required: true, message: "Please enter mobile number" },
               {
-                pattern: /^\d{10}\$/,
+                pattern: /^\d{10}$/,
                 message: "Please enter a valid 10-digit mobile number"
               }
             ]}
