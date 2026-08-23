@@ -16,6 +16,7 @@ const { TextArea } = Input;
 import {
   PlusOutlined,
   EditOutlined,
+  EyeOutlined,
   CheckCircleOutlined,
   CloseCircleOutlined,
   DeleteOutlined
@@ -45,6 +46,8 @@ interface Expense {
   expense_category?: number;
   expense_sub_category?: number;
   expence_payment_method: string;
+  cheque_number?: string;
+  bank_name?: string;
   expense_status?: "Paid" | "Pending" | "Cancelled";
   review_status?: "yes" | "no" | null;
 }
@@ -57,6 +60,8 @@ export default function Expenses() {
   const [isReviewModalOpen, setIsReviewModalOpen] = useState(false);
   const [reviewingRecord, setReviewingRecord] = useState<Expense | null>(null);
   const [reviewForm] = Form.useForm();
+  const [isViewModalOpen, setIsViewModalOpen] = useState(false);
+  const [viewingRecord, setViewingRecord] = useState<Expense | null>(null);
 
   // Selection State for Checkboxes
   const [selectedRowKeys, setSelectedRowKeys] = useState<React.Key[]>([]);
@@ -106,6 +111,8 @@ export default function Expenses() {
         ? responseData.data
         : [];
 
+  const paymentMethod = Form.useWatch("expence_payment_method", form);
+
   // Keep pagination metadata synced completely from Server API
   useEffect(() => {
     const paginationData =
@@ -121,8 +128,10 @@ export default function Expenses() {
     if (editingRecord) {
       form.setFieldsValue({
         expense_description: editingRecord.expense_description,
-        expense_amount: editingRecord.expense_amount,
+        expense_amount: Number(editingRecord.expense_amount),
         expence_payment_method: editingRecord.expence_payment_method,
+        cheque_number: editingRecord.cheque_number || undefined,
+        bank_name: editingRecord.bank_name || undefined,
         expense_date: editingRecord.expense_date
           ? dayjs(editingRecord.expense_date)
           : null,
@@ -185,6 +194,16 @@ export default function Expenses() {
     reviewForm.resetFields();
   };
 
+  const handleOpenViewModal = (record: Expense) => {
+    setViewingRecord(record);
+    setIsViewModalOpen(true);
+  };
+
+  const handleCancelViewModal = () => {
+    setIsViewModalOpen(false);
+    setViewingRecord(null);
+  };
+
   const handleSubmitReview = async () => {
     try {
       const values = await reviewForm.validateFields();
@@ -215,7 +234,7 @@ export default function Expenses() {
   const handleBulkReview = (status: "Yes" | "No") => {
     Modal.confirm({
       title: `Review Confirmation`,
-      content: `Are you sure you want to mark all ${selectedRowKeys.length} selected records?`,
+      content: `Are you sure you want to mark all \${selectedRowKeys.length} selected records?`,
       okText: `Confirm`,
       cancelText: "Cancel",
       onOk: async () => {
@@ -231,7 +250,7 @@ export default function Expenses() {
             )
           );
           message.success(
-            `Successfully updated ${selectedRowKeys.length} records`
+            `Successfully updated \${selectedRowKeys.length} records`
           );
           setSelectedRowKeys([]);
         } catch (error: any) {
@@ -247,14 +266,20 @@ export default function Expenses() {
 
       const payload = {
         expense_description: values.expense_description,
-        expense_amount: parseInt(values.expense_amount),
+        expense_amount: Number(values.expense_amount),
         expense_date: values.expense_date.format("YYYY-MM-DD"),
         expence_payment_method: values.expence_payment_method,
         expense_category: values.expense_category || null,
         expense_sub_category: values.expense_sub_category || null,
         review_status: values.review_status,
         expense_status: values.expense_status || "Pending",
-        expence_by: currentUserId
+        expence_by: currentUserId,
+        cheque_number:
+          values.expence_payment_method === "Cheque"
+            ? values.cheque_number
+            : null,
+        bank_name:
+          values.expence_payment_method === "Cheque" ? values.bank_name : null
       };
       console.log("Payload:", payload);
       if (editingRecord) {
@@ -298,6 +323,18 @@ export default function Expenses() {
       }
     });
   };
+
+  const getCategoryName = (categoryId: any) => {
+    if (!categoryId) return "-";
+    const categoryObj: any = categories.find(
+      (cat: any) => cat.category_id === categoryId
+    );
+    return (
+      categoryObj?.category_name ||
+      categoryId?.charAt(0)?.toUpperCase() + categoryId?.slice(1)
+    );
+  };
+
   const columns = [
     {
       title: "Expense ID",
@@ -315,7 +352,7 @@ export default function Expenses() {
         );
         return (
           categoryObj?.category_name ||
-          category.charAt(0).toUpperCase() + category.slice(1)
+          category?.charAt(0)?.toUpperCase() + category?.slice(1)
         );
       }
     },
@@ -371,6 +408,16 @@ export default function Expenses() {
               onClick={() => handleOpenReviewModal(record)}
             >
               Add Review
+            </Button>
+          )}
+          {hasPermission(userPermissions, Permission.EXPENSE_VIEW) && (
+            <Button
+              type="default"
+              size="small"
+              icon={<EyeOutlined />}
+              onClick={() => handleOpenViewModal(record)}
+            >
+              View
             </Button>
           )}
           {hasPermission(userPermissions, Permission.EXPENSE_EDIT) && (
@@ -570,7 +617,16 @@ export default function Expenses() {
             name="expence_payment_method"
             rules={[{ required: true, message: "Select payment mode used" }]}
           >
-            <Select>
+            <Select
+              onChange={(value) => {
+                if (value !== "Cheque") {
+                  form.setFieldsValue({
+                    cheque_number: undefined,
+                    bank_name: undefined
+                  });
+                }
+              }}
+            >
               <Select.Option value="Cash">Cash</Select.Option>
               <Select.Option value="OnlineBankTransfer">
                 Bank Transfer
@@ -579,6 +635,28 @@ export default function Expenses() {
               <Select.Option value="Cheque">Cheque</Select.Option>
             </Select>
           </Form.Item>
+
+          {paymentMethod === "Cheque" && (
+            <>
+              <Form.Item
+                label="Cheque Number"
+                name="cheque_number"
+                rules={[
+                  { required: true, message: "Please enter cheque number" }
+                ]}
+              >
+                <Input placeholder="Enter cheque number" />
+              </Form.Item>
+
+              <Form.Item
+                label="Bank Name"
+                name="bank_name"
+                rules={[{ required: true, message: "Please enter bank name" }]}
+              >
+                <Input placeholder="Enter bank name" />
+              </Form.Item>
+            </>
+          )}
 
           <Form.Item
             label="Expense Status"
@@ -600,6 +678,77 @@ export default function Expenses() {
             <DatePicker style={{ width: "100%" }} format="YYYY-MM-DD" />
           </Form.Item>
         </Form>
+      </Modal>
+
+      <Modal
+        title="View Expense Details"
+        open={isViewModalOpen}
+        onCancel={handleCancelViewModal}
+        footer={null}
+        destroyOnClose
+      >
+        <div style={{ marginTop: "16px" }}>
+          <p>
+            <strong>Expense ID:</strong> {viewingRecord?.expense_id || "-"}
+          </p>
+          <p>
+            <strong>Category:</strong>{" "}
+            {getCategoryName(viewingRecord?.expense_category)}
+          </p>
+          {/* <p>
+            <strong>Subcategory:</strong>{" "}
+            {subCategories.find(
+              (sub: any) =>
+                sub.subcategory_id === viewingRecord?.expense_sub_category
+            )?.subcategory_name || "-"}
+          </p> */}
+          <p>
+            <strong>Expense Description:</strong>{" "}
+            {viewingRecord?.expense_description || "-"}
+          </p>
+          <p>
+            <strong>Amount:</strong>{" "}
+            {viewingRecord?.expense_amount !== undefined
+              ? new Intl.NumberFormat("en-IN", {
+                  style: "currency",
+                  currency: "INR"
+                }).format(viewingRecord.expense_amount)
+              : "-"}
+          </p>
+          <p>
+            <strong>Payment Method:</strong>{" "}
+            {viewingRecord?.expence_payment_method || "-"}
+          </p>
+          {viewingRecord?.expence_payment_method === "Cheque" && (
+            <>
+              <p>
+                <strong>Cheque Number:</strong>{" "}
+                {viewingRecord?.cheque_number || "-"}
+              </p>
+              <p>
+                <strong>Bank Name:</strong> {viewingRecord?.bank_name || "-"}
+              </p>
+            </>
+          )}
+          <p>
+            <strong>Expense Status:</strong>{" "}
+            {viewingRecord?.expense_status || "-"}
+          </p>
+          <p>
+            <strong>Expense Date:</strong>{" "}
+            {viewingRecord?.expense_date
+              ? dayjs(viewingRecord.expense_date).format("DD MMM YYYY")
+              : "-"}
+          </p>
+          <p>
+            <strong>Reviewed:</strong>{" "}
+            {viewingRecord?.review_status === "yes"
+              ? "Yes"
+              : viewingRecord?.review_status === "no"
+                ? "No"
+                : "-"}
+          </p>
+        </div>
       </Modal>
 
       {/* REVIEW MODAL */}

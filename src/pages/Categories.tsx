@@ -155,7 +155,7 @@ export default function Categories() {
       <Card>
         <Table
           columns={columns}
-          dataSource={categories}
+          dataSource={categories as any}
           loading={isLoading}
           rowKey="category_id"
         />

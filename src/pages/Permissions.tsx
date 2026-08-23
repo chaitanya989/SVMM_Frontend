@@ -29,10 +29,8 @@ export default function Permissions() {
   // 1. Fetch active authentication profiles
   const { data: profileData, isLoading: isProfileLoading } = useProfileQuery();
 
-  const currentUserRole =
-    profileData?.data?.role_name || profileData?.role_name || "";
-  const currentUserRoleId =
-    profileData?.data?.user_role || profileData?.user_role || 0;
+  const currentUserRole = profileData?.data?.role_name;
+  const currentUserRoleId = profileData?.data?.user_role;
   const isAdmin = true;
 
   // 2. Fetch the appropriate data slice conditionally based on identity

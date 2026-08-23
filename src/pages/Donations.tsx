@@ -12,11 +12,17 @@ import {
   TablePaginationConfig,
   Select
 } from "antd";
-import { PlusOutlined, EyeOutlined, DeleteOutlined } from "@ant-design/icons";
+import {
+  PlusOutlined,
+  EyeOutlined,
+  EditOutlined,
+  DeleteOutlined
+} from "@ant-design/icons";
 import {
   useGetDonationsQuery,
   useCreateDonationMutation,
-  useDeleteDonationMutation
+  useDeleteDonationMutation,
+  useUpdateDonationMutation
 } from "../services/api";
 import { useState, useEffect } from "react";
 import dayjs from "dayjs";
@@ -34,6 +40,8 @@ interface Donation {
   email?: string;
   mobile_number?: string;
   payment_method?: string;
+  cheque_number?: string;
+  bank_name?: string;
   donation_status?: string;
   receiver_id?: number;
   receiver_name?: string;
@@ -46,8 +54,10 @@ export default function Donations() {
   const [selectedDonation, setSelectedDonation] = useState<Donation | null>(
     null
   );
+  const [editingRecord, setEditingRecord] = useState<Donation | null>(null);
 
   const [form] = Form.useForm();
+  const paymentMethod = Form.useWatch("payment_method", form);
   const [page, setPage] = useState(1);
   const [pagination, setPagination] = useState({
     current: 1,
@@ -63,6 +73,8 @@ export default function Donations() {
   } = useGetDonationsQuery({ page });
   const [createDonation, { isLoading: isCreating }] =
     useCreateDonationMutation();
+  const [updateDonation, { isLoading: isUpdating }] =
+    useUpdateDonationMutation();
   const [deleteDonation] = useDeleteDonationMutation();
   const userPermissions = useAppSelector(
     (state) => state.auth.user?.permissions || []
@@ -87,8 +99,32 @@ export default function Donations() {
     }
   }, [responseData]);
 
+  useEffect(() => {
+    if (editingRecord) {
+      form.setFieldsValue({
+        doner_name: editingRecord.doner_name,
+        mobile_number: editingRecord.mobile_number,
+        address: editingRecord.address,
+        donation_amount: Number(editingRecord.donation_amount),
+        payment_method: editingRecord.payment_method || "Cash",
+        cheque_number: editingRecord.cheque_number || undefined,
+        bank_name: editingRecord.bank_name || undefined,
+        donation_status: editingRecord.donation_status || "Received",
+        donation_date: editingRecord.donation_date
+          ? dayjs(editingRecord.donation_date)
+          : dayjs()
+      });
+    }
+  }, [editingRecord, form]);
+
   const handleOpenAddModal = () => {
+    setEditingRecord(null);
     form.resetFields();
+    setIsModalOpen(true);
+  };
+
+  const handleEditDonation = (record: Donation) => {
+    setEditingRecord(record);
     setIsModalOpen(true);
   };
 
@@ -128,11 +164,25 @@ export default function Donations() {
         payment_method: values.payment_method || "Cash", // Fallback value if empty
         mobile_number: values.mobile_number || null,
         address: values.address || null,
-        donation_status: values.donation_status || "Received"
+        donation_status: values.donation_status || "Received",
+        cheque_number:
+          values.payment_method === "Cheque" ? values.cheque_number : null,
+        bank_name: values.payment_method === "Cheque" ? values.bank_name : null
       };
-      await createDonation(payload).unwrap();
-      message.success("Donation logged successfully");
+
+      if (editingRecord) {
+        await updateDonation({
+          id: editingRecord.donation_id,
+          ...payload
+        }).unwrap();
+        message.success("Donation updated successfully");
+      } else {
+        await createDonation(payload).unwrap();
+        message.success("Donation logged successfully");
+      }
+
       setIsModalOpen(false);
+      setEditingRecord(null);
       form.resetFields();
       refetchDonations();
     } catch (error: any) {
@@ -186,7 +236,7 @@ export default function Donations() {
     {
       title: "Action",
       key: "action",
-      width: 200,
+      width: 250,
       render: (_: any, record: Donation) => (
         <Space>
           {hasPermission(userPermissions, Permission.DONATION_VIEW) && (
@@ -197,6 +247,15 @@ export default function Donations() {
               onClick={() => handleViewDetails(record)}
             >
               View
+            </Button>
+          )}
+          {hasPermission(userPermissions, Permission.DONATION_EDIT) && (
+            <Button
+              size="small"
+              icon={<EditOutlined />}
+              onClick={() => handleEditDonation(record)}
+            >
+              Edit
             </Button>
           )}
           {hasPermission(userPermissions, Permission.DONATION_DELETE) && (
@@ -248,12 +307,15 @@ export default function Donations() {
       </Card>
 
       <Modal
-        title="Log New Donation"
+        title={editingRecord ? "Edit Donation" : "Log New Donation"}
         open={isModalOpen}
         onOk={handleSubmit}
-        confirmLoading={isCreating}
-        onCancel={() => setIsModalOpen(false)}
-        okText="Log Donation"
+        confirmLoading={isCreating || isUpdating}
+        onCancel={() => {
+          setIsModalOpen(false);
+          setEditingRecord(null);
+        }}
+        okText={editingRecord ? "Update Donation" : "Log Donation"}
         destroyOnHidden
         forceRender
       >
@@ -271,7 +333,7 @@ export default function Donations() {
             rules={[
               { required: true, message: "Please enter mobile number" },
               {
-                pattern: /^\d{10}$/,
+                pattern: /^\d{10}\$/,
                 message: "Please enter a valid 10-digit mobile number"
               }
             ]}
@@ -309,7 +371,16 @@ export default function Donations() {
             ]}
             initialValue="Cash"
           >
-            <Select>
+            <Select
+              onChange={(value) => {
+                if (value !== "Cheque") {
+                  form.setFieldsValue({
+                    cheque_number: undefined,
+                    bank_name: undefined
+                  });
+                }
+              }}
+            >
               <Select.Option value="Cash">Cash</Select.Option>
               <Select.Option value="OnlineBankTransfer">
                 Bank Transfer
@@ -318,6 +389,28 @@ export default function Donations() {
               <Select.Option value="Cheque">Cheque</Select.Option>
             </Select>
           </Form.Item>
+
+          {paymentMethod === "Cheque" && (
+            <>
+              <Form.Item
+                label="Cheque Number"
+                name="cheque_number"
+                rules={[
+                  { required: true, message: "Please enter cheque number" }
+                ]}
+              >
+                <Input placeholder="Enter cheque number" />
+              </Form.Item>
+
+              <Form.Item
+                label="Bank Name"
+                name="bank_name"
+                rules={[{ required: true, message: "Please enter bank name" }]}
+              >
+                <Input placeholder="Enter bank name" />
+              </Form.Item>
+            </>
+          )}
 
           <Form.Item
             label="Donation Status"
@@ -393,10 +486,27 @@ export default function Donations() {
               )}
             </p>
             <p>
+              <strong>Payment Method:</strong> {selectedDonation.payment_method}
+            </p>
+            {selectedDonation.payment_method === "Cheque" && (
+              <>
+                <p>
+                  <strong>Cheque Number:</strong>{" "}
+                  {selectedDonation.cheque_number}
+                </p>
+                <p>
+                  <strong>Bank Name:</strong> {selectedDonation.bank_name}
+                </p>
+              </>
+            )}
+            <p>
               <strong>Status:</strong> {selectedDonation.donation_status}
             </p>
             <p>
               <strong>Mobile Number:</strong> {selectedDonation.mobile_number}
+            </p>
+            <p>
+              <strong>Address:</strong> {selectedDonation.address}
             </p>
             <p>
               <strong>Created By:</strong>{" "}

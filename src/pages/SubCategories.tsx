@@ -208,7 +208,7 @@ export default function SubCategories() {
       <Card styles={{ body: { padding: 0 } }}>
         <Table
           columns={columns}
-          dataSource={subcategories}
+          dataSource={subcategories as any}
           loading={isSubLoading}
           rowKey="subcategory_id"
           pagination={{
@@ -254,7 +254,7 @@ export default function SubCategories() {
               loading={isCatLoading}
               showSearch
               optionFilterProp="label"
-              options={categories.map((cat: Category) => ({
+              options={categories.map((cat: any) => ({
                 value: cat.category_id,
                 label: cat.category_name
               }))}
