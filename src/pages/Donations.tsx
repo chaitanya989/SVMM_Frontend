@@ -19,13 +19,15 @@ import {
   PlusOutlined,
   EyeOutlined,
   EditOutlined,
-  DeleteOutlined
+  DeleteOutlined,
+  CheckCircleOutlined
 } from "@ant-design/icons";
 import {
   useGetDonationsQuery,
   useCreateDonationMutation,
   useDeleteDonationMutation,
-  useUpdateDonationMutation
+  useUpdateDonationMutation,
+  useReceiveDonationMutation
 } from "../services/api";
 import { useState, useEffect } from "react";
 import dayjs from "dayjs";
@@ -49,6 +51,7 @@ interface Donation {
   receiver_id?: number;
   receiver_name?: string;
   created_by_name?: string;
+  recevied_by_treasurer?: number;
 }
 
 export default function Donations() {
@@ -80,6 +83,7 @@ export default function Donations() {
   const [updateDonation, { isLoading: isUpdating }] =
     useUpdateDonationMutation();
   const [deleteDonation] = useDeleteDonationMutation();
+  const [receiveDonation] = useReceiveDonationMutation();
   const userPermissions = useAppSelector(
     (state) => state.auth.user?.permissions || []
   );
@@ -130,6 +134,29 @@ export default function Donations() {
   const handleEditDonation = (record: Donation) => {
     setEditingRecord(record);
     setIsModalOpen(true);
+  };
+
+  const handleReceiveDonation = (record: Donation) => {
+    Modal.confirm({
+      title: "Confirm Receipt",
+      content: `Are you sure you want to mark this donation from ${record.doner_name} as received?`,
+      okText: "Yes, Receive",
+      cancelText: "Cancel",
+      onOk: async () => {
+        try {
+          await receiveDonation({
+            id: record.donation_id,
+            treasurer_remarks: "1"
+          }).unwrap();
+          message.success("Donation marked as received successfully");
+          refetchDonations();
+        } catch (error: any) {
+          message.error(
+            error?.data?.message || "Failed to mark donation as received"
+          );
+        }
+      }
+    });
   };
 
   const handleViewDetails = (record: Donation) => {
@@ -239,9 +266,19 @@ export default function Donations() {
         name.charAt(0).toUpperCase() + name.slice(1).toLowerCase()
     },
     {
+      title: "Received by Treasurer",
+      dataIndex: "recevied_by_treasurer",
+      key: "recevied_by_treasurer",
+      render: (status: number) => (
+        <Tag color={status === 1 ? "green" : status === 0 ? "orange" : "red"}>
+          {status === 1 ? "Yes" : status === 0 ? "No" : "-"}
+        </Tag>
+      )
+    },
+    {
       title: "Action",
       key: "action",
-      width: 250,
+      width: 300,
       render: (_: any, record: Donation) => (
         <Space>
           {hasPermission(userPermissions, Permission.DONATION_VIEW) && (
@@ -263,6 +300,14 @@ export default function Donations() {
               Edit
             </Button>
           )}
+          <Button
+            type="primary"
+            size="small"
+            icon={<CheckCircleOutlined />}
+            onClick={() => handleReceiveDonation(record)}
+          >
+            Received
+          </Button>
           {hasPermission(userPermissions, Permission.DONATION_DELETE) && (
             <Button
               danger
@@ -368,8 +413,26 @@ export default function Donations() {
                   <strong>Date:</strong>{" "}
                   {dayjs(record.donation_date).format("DD MMM YYYY, hh:mm A")}
                 </div>
-                <div style={{ marginBottom: "12px" }}>
+                <div style={{ marginBottom: "8px" }}>
                   <strong>Created By:</strong> {record.created_by_name || "-"}
+                </div>
+                <div style={{ marginBottom: "12px" }}>
+                  <strong>Received by Treasurer:</strong> {}
+                  <Tag
+                    color={
+                      record.recevied_by_treasurer === 1
+                        ? "green"
+                        : record.recevied_by_treasurer === 0
+                          ? "orange"
+                          : "red"
+                    }
+                  >
+                    {record.recevied_by_treasurer === 1
+                      ? "Yes"
+                      : record.recevied_by_treasurer === 0
+                        ? "No"
+                        : "-"}
+                  </Tag>
                 </div>
 
                 <Space wrap>
@@ -392,6 +455,14 @@ export default function Donations() {
                       Edit
                     </Button>
                   )}
+                  <Button
+                    type="primary"
+                    size="small"
+                    icon={<CheckCircleOutlined />}
+                    onClick={() => handleReceiveDonation(record)}
+                  >
+                    Received
+                  </Button>
                   {hasPermission(
                     userPermissions,
                     Permission.DONATION_DELETE

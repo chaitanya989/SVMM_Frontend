@@ -153,6 +153,14 @@ export const api = createApi({
       }),
       invalidatesTags: ['Donation'],
     }),
+    receiveDonation: builder.mutation({
+      query: ({ id, treasurer_remarks }) => ({
+        url: `/api/donations/${id}/receive`,
+        method: 'PUT',
+        data: { treasurer_remarks },
+      }),
+      invalidatesTags: ['Donation'],
+    }),
     deleteDonation: builder.mutation<any, number>({
       query: (id) => ({
         url: `/api/donations/${id}`,
@@ -249,6 +257,7 @@ export const {
   useCreateDonationMutation,
   useUpdateDonationMutation,
   useDeleteDonationMutation,
+  useReceiveDonationMutation,
   useGetExpensesQuery,
   useGetExpenseCountQuery,
   useCreateExpenseMutation,
