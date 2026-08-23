@@ -8,7 +8,10 @@ import {
   Input,
   Select,
   message,
-  TablePaginationConfig
+  TablePaginationConfig,
+  Grid,
+  Tag,
+  Pagination
 } from "antd";
 import { PlusOutlined, EditOutlined, DeleteOutlined } from "@ant-design/icons";
 import {
@@ -49,6 +52,7 @@ export default function Users() {
     total: 0
   });
   const [page, setPage] = useState(1);
+  const screens = Grid.useBreakpoint();
 
   const {
     data: usersData,
@@ -129,6 +133,10 @@ export default function Users() {
     setPage(paginationConfig.current || 1);
   };
 
+  const handleMobilePageChange = (nextPage: number) => {
+    setPage(nextPage);
+  };
+
   useEffect(() => {
     if (usersData?.pagination) {
       setPagination((prev) => ({
@@ -181,7 +189,7 @@ export default function Users() {
       title: "Action",
       key: "action",
       render: (_: any, record: User) => (
-        <Space>
+        <Space wrap>
           {hasPermission(userPermissions, Permission.USER_EDIT) && (
             <Button
               type="primary"
@@ -214,7 +222,9 @@ export default function Users() {
           marginBottom: "20px",
           display: "flex",
           justifyContent: "space-between",
-          alignItems: "center"
+          alignItems: "center",
+          gap: "12px",
+          flexWrap: "wrap"
         }}
       >
         <h1>Users</h1>
@@ -224,16 +234,100 @@ export default function Users() {
           </Button>
         )}
       </div>
-      <Card>
-        <Table
-          columns={columns}
-          dataSource={users}
-          loading={isLoading}
-          pagination={pagination}
-          rowKey="user_id"
-          onChange={handleTableChange}
-        />
-      </Card>
+      {screens.md ? (
+        <Card>
+          <Table
+            columns={columns}
+            dataSource={users}
+            loading={isLoading}
+            pagination={pagination}
+            rowKey="user_id"
+            onChange={handleTableChange}
+          />
+        </Card>
+      ) : (
+        <div>
+          <div
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              gap: "12px"
+            }}
+          >
+            {users.map((record: User) => (
+              <Card key={record.user_id} size="small">
+                <div
+                  style={{
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "flex-start",
+                    marginBottom: "12px",
+                    gap: "12px"
+                  }}
+                >
+                  <div>
+                    <div style={{ fontSize: "16px", fontWeight: 600 }}>
+                      {record.first_name} {record.last_name}
+                    </div>
+                    <div style={{ color: "#8c8c8c", fontSize: "12px" }}>
+                      User ID: {record.user_id}
+                    </div>
+                  </div>
+                  <Tag color={record.is_active ? "green" : "red"}>
+                    {record.is_active ? "Active" : "Inactive"}
+                  </Tag>
+                </div>
+
+                <div style={{ marginBottom: "8px" }}>
+                  <strong>Email:</strong> {record.email}
+                </div>
+                <div style={{ marginBottom: "8px" }}>
+                  <strong>Mobile:</strong> {record.mobile_number || "-"}
+                </div>
+                <div style={{ marginBottom: "12px" }}>
+                  <strong>Role:</strong> {record.role_name || "-"}
+                </div>
+
+                <Space wrap>
+                  {hasPermission(userPermissions, Permission.USER_EDIT) && (
+                    <Button
+                      type="primary"
+                      size="small"
+                      icon={<EditOutlined />}
+                      onClick={() => handleEdit(record)}
+                    >
+                      Edit
+                    </Button>
+                  )}
+                  {hasPermission(userPermissions, Permission.USER_DELETE) && (
+                    <Button
+                      danger
+                      size="small"
+                      icon={<DeleteOutlined />}
+                      onClick={() => handleDelete(record.user_id)}
+                    >
+                      Delete
+                    </Button>
+                  )}
+                </Space>
+              </Card>
+            ))}
+          </div>
+
+          <Card style={{ marginTop: "16px" }}>
+            <div style={{ display: "flex", justifyContent: "center" }}>
+              <Pagination
+                current={pagination.current}
+                pageSize={pagination.pageSize}
+                total={pagination.total}
+                onChange={handleMobilePageChange}
+                size="small"
+                showSizeChanger={false}
+              />
+            </div>
+          </Card>
+        </div>
+      )}
 
       <Modal
         title={editingUser ? "Edit User" : "Add User"}

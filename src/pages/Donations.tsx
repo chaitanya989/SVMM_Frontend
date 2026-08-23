@@ -10,7 +10,10 @@ import {
   DatePicker,
   message,
   TablePaginationConfig,
-  Select
+  Select,
+  Grid,
+  Pagination,
+  Tag
 } from "antd";
 import {
   PlusOutlined,
@@ -64,6 +67,7 @@ export default function Donations() {
     pageSize: 10,
     total: 0
   });
+  const screens = Grid.useBreakpoint();
 
   // Data Queries & Mutations
   const {
@@ -193,6 +197,7 @@ export default function Donations() {
     const nextEvtPage = paginationConfig.current || 1;
     setPage(nextEvtPage);
   };
+
   const columns = [
     {
       title: "Donation ID",
@@ -280,7 +285,9 @@ export default function Donations() {
           marginBottom: "20px",
           display: "flex",
           justifyContent: "space-between",
-          alignItems: "center"
+          alignItems: "center",
+          gap: "12px",
+          flexWrap: "wrap"
         }}
       >
         <h1 style={{ margin: 0 }}>Donations</h1>
@@ -295,16 +302,128 @@ export default function Donations() {
         )}
       </div>
 
-      <Card styles={{ body: { padding: 0 } }}>
-        <Table
-          columns={columns}
-          dataSource={donations}
-          loading={isLoading}
-          rowKey="donation_id"
-          pagination={pagination}
-          onChange={handleTableChange}
-        />
-      </Card>
+      {screens.md ? (
+        <Card styles={{ body: { padding: 0 } }}>
+          <Table
+            columns={columns}
+            dataSource={donations}
+            loading={isLoading}
+            rowKey="donation_id"
+            pagination={pagination}
+            onChange={handleTableChange}
+          />
+        </Card>
+      ) : (
+        <div>
+          <div
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              gap: "12px"
+            }}
+          >
+            {donations.map((record: Donation) => (
+              <Card key={record.donation_id} size="small">
+                <div
+                  style={{
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "flex-start",
+                    marginBottom: "12px",
+                    gap: "12px"
+                  }}
+                >
+                  <div>
+                    <div style={{ fontSize: "16px", fontWeight: 600 }}>
+                      {record.doner_name.charAt(0).toUpperCase() +
+                        record.doner_name.slice(1).toLowerCase()}
+                    </div>
+                    <div style={{ color: "#8c8c8c", fontSize: "12px" }}>
+                      Donation ID: {record.donation_id}
+                    </div>
+                  </div>
+                  <Tag
+                    color={
+                      record.donation_status === "Received"
+                        ? "green"
+                        : record.donation_status === "Pending"
+                          ? "orange"
+                          : "red"
+                    }
+                  >
+                    {record.donation_status || "-"}
+                  </Tag>
+                </div>
+
+                <div style={{ marginBottom: "8px" }}>
+                  <strong>Amount:</strong>{" "}
+                  <span style={{ color: "#52c41a", fontWeight: 600 }}>
+                    {new Intl.NumberFormat("en-IN", {
+                      style: "currency",
+                      currency: "INR"
+                    }).format(record.donation_amount)}
+                  </span>
+                </div>
+                <div style={{ marginBottom: "8px" }}>
+                  <strong>Date:</strong>{" "}
+                  {dayjs(record.donation_date).format("DD MMM YYYY, hh:mm A")}
+                </div>
+                <div style={{ marginBottom: "12px" }}>
+                  <strong>Created By:</strong> {record.created_by_name || "-"}
+                </div>
+
+                <Space wrap>
+                  {hasPermission(userPermissions, Permission.DONATION_VIEW) && (
+                    <Button
+                      type="primary"
+                      size="small"
+                      icon={<EyeOutlined />}
+                      onClick={() => handleViewDetails(record)}
+                    >
+                      View
+                    </Button>
+                  )}
+                  {hasPermission(userPermissions, Permission.DONATION_EDIT) && (
+                    <Button
+                      size="small"
+                      icon={<EditOutlined />}
+                      onClick={() => handleEditDonation(record)}
+                    >
+                      Edit
+                    </Button>
+                  )}
+                  {hasPermission(
+                    userPermissions,
+                    Permission.DONATION_DELETE
+                  ) && (
+                    <Button
+                      danger
+                      size="small"
+                      icon={<DeleteOutlined />}
+                      onClick={() => handleDelete(record.donation_id)}
+                    >
+                      Delete
+                    </Button>
+                  )}
+                </Space>
+              </Card>
+            ))}
+          </div>
+
+          <Card style={{ marginTop: "16px" }}>
+            <div style={{ display: "flex", justifyContent: "center" }}>
+              <Pagination
+                current={pagination.current}
+                pageSize={pagination.pageSize}
+                total={pagination.total}
+                onChange={(nextPage) => setPage(nextPage)}
+                size="small"
+                showSizeChanger={false}
+              />
+            </div>
+          </Card>
+        </div>
+      )}
 
       <Modal
         title={editingRecord ? "Edit Donation" : "Log New Donation"}

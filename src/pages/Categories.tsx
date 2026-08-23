@@ -1,4 +1,14 @@
-import { Card, Table, Button, Space, Modal, Form, Input, message } from "antd";
+import {
+  Card,
+  Table,
+  Button,
+  Space,
+  Modal,
+  Form,
+  Input,
+  message,
+  Grid
+} from "antd";
 import { PlusOutlined, EditOutlined, DeleteOutlined } from "@ant-design/icons";
 import {
   useGetCategoriesQuery,
@@ -21,6 +31,7 @@ export default function Categories() {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingCategory, setEditingCategory] = useState<Category | null>(null);
   const [form] = Form.useForm();
+  const screens = Grid.useBreakpoint();
 
   const { data: categoriesData, isLoading, refetch } = useGetCategoriesQuery();
   const [createCategory] = useCreateCategoryMutation();
@@ -109,7 +120,7 @@ export default function Categories() {
       title: "Action",
       key: "action",
       render: (_: any, record: Category) => (
-        <Space>
+        <Space wrap>
           {hasPermission(userPermissions, Permission.CATEGORY_EDIT) && (
             <Button
               type="primary"
@@ -142,24 +153,88 @@ export default function Categories() {
           marginBottom: "20px",
           display: "flex",
           justifyContent: "space-between",
-          alignItems: "center"
+          alignItems: "center",
+          gap: "12px",
+          flexWrap: "wrap"
         }}
       >
-        <h1>Categories</h1>
+        <h1 style={{ margin: 0 }}>Categories</h1>
         {hasPermission(userPermissions, Permission.CATEGORY_ADD) && (
           <Button type="primary" icon={<PlusOutlined />} onClick={handleAdd}>
             Add Category
           </Button>
         )}
       </div>
-      <Card>
-        <Table
-          columns={columns}
-          dataSource={categories as any}
-          loading={isLoading}
-          rowKey="category_id"
-        />
-      </Card>
+
+      {screens.md ? (
+        <Card>
+          <Table
+            columns={columns}
+            dataSource={categories as any}
+            loading={isLoading}
+            rowKey="category_id"
+          />
+        </Card>
+      ) : (
+        <div
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            gap: "12px"
+          }}
+        >
+          {(categories as Category[]).map((record: Category) => (
+            <Card key={record.category_id} size="small">
+              <div
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "flex-start",
+                  marginBottom: "12px",
+                  gap: "12px"
+                }}
+              >
+                <div>
+                  <div style={{ fontSize: "16px", fontWeight: 600 }}>
+                    {record.category_name}
+                  </div>
+                  <div style={{ color: "#8c8c8c", fontSize: "12px" }}>
+                    Category ID: {record.category_id}
+                  </div>
+                </div>
+              </div>
+
+              <div style={{ marginBottom: "12px" }}>
+                <strong>Description:</strong>{" "}
+                {record.category_description || "-"}
+              </div>
+
+              <Space wrap>
+                {hasPermission(userPermissions, Permission.CATEGORY_EDIT) && (
+                  <Button
+                    type="primary"
+                    size="small"
+                    icon={<EditOutlined />}
+                    onClick={() => handleEdit(record)}
+                  >
+                    Edit
+                  </Button>
+                )}
+                {hasPermission(userPermissions, Permission.CATEGORY_DELETE) && (
+                  <Button
+                    danger
+                    size="small"
+                    icon={<DeleteOutlined />}
+                    onClick={() => handleDelete(record.category_id)}
+                  >
+                    Delete
+                  </Button>
+                )}
+              </Space>
+            </Card>
+          ))}
+        </div>
+      )}
 
       <Modal
         title={editingCategory ? "Edit Category" : "Add Category"}

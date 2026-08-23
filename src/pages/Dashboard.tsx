@@ -1,4 +1,4 @@
-import { Card, Row, Col, Statistic, Typography } from "antd";
+import { Card, Row, Col, Statistic, Typography, Select } from "antd";
 import {
   UserOutlined,
   DollarOutlined,
@@ -12,29 +12,53 @@ import {
   useGetExpenseCountQuery
 } from "@/services/api";
 import { formatCurrencyINR } from "@/util/common.util";
+import { useState } from "react";
 
 export default function Dashboard() {
   const { user } = useAppSelector((state) => state.auth);
+  const currentYear = new Date().getFullYear();
+  const [selectedYear, setSelectedYear] = useState(currentYear);
   const { data: activeUserCount } = useGetActiveUserCountQuery({});
   const { data: donationCount } = useGetDonationCountQuery({
-    year: new Date().getFullYear()
+    year: selectedYear
   });
   const { data: expenseCount } = useGetExpenseCountQuery({
-    year: new Date().getFullYear()
+    year: selectedYear
   });
-
-  console.log(expenseCount, "expenseCount");
   const { Text, Link } = Typography;
+  const years = Array.from({ length: 10 }, (_, index) => currentYear - index);
 
   return (
     <div>
-      <h1>
-        Welcome,{" "}
-        {user?.first_name
-          ? user.first_name.charAt(0).toUpperCase() + user.first_name.slice(1)
-          : ""}
-        !
-      </h1>
+      <div
+        style={{
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "center",
+          marginBottom: "16px"
+        }}
+      >
+        <h1 style={{ margin: 0 }}>
+          Welcome,{" "}
+          {user?.first_name
+            ? user.first_name.charAt(0).toUpperCase() + user.first_name.slice(1)
+            : ""}
+          !
+        </h1>
+
+        <Select
+          value={selectedYear}
+          onChange={(value) => setSelectedYear(value)}
+          style={{ width: 140 }}
+          placeholder="Select Year"
+        >
+          {years.map((year) => (
+            <Select.Option key={year} value={year}>
+              {year}
+            </Select.Option>
+          ))}
+        </Select>
+      </div>
 
       <Card style={{ marginBottom: "24px" }}>
         <Text>
@@ -48,7 +72,7 @@ export default function Dashboard() {
       <h2>Overview</h2>
       {/* Donation statistics */}
       <Row gutter={16}>
-        <Col xs={24} sm={12} lg={6}>
+        <Col xs={24} sm={12} lg={6} style={{ padding: "8px" }}>
           <Card>
             <Statistic
               title="Total Donations (Incl. Pending)"
@@ -57,7 +81,7 @@ export default function Dashboard() {
             />
           </Card>
         </Col>
-        <Col xs={24} sm={12} lg={6}>
+        <Col xs={24} sm={12} lg={6} style={{ padding: "8px" }}>
           <Card>
             <Statistic
               title="Total Donations (Received)"
@@ -68,7 +92,7 @@ export default function Dashboard() {
             />
           </Card>
         </Col>
-        <Col xs={24} sm={12} lg={6}>
+        <Col xs={24} sm={12} lg={6} style={{ padding: "8px" }}>
           <Card>
             <Statistic
               title="Total Donations (Pending)"
@@ -81,7 +105,7 @@ export default function Dashboard() {
 
       {/* Expense statistics */}
       <Row gutter={16} style={{ marginTop: "24px" }}>
-        <Col xs={24} sm={12} lg={6}>
+        <Col xs={24} sm={12} lg={6} style={{ padding: "8px" }}>
           <Card>
             <Statistic
               title="Total Expenses (Incl. Pending)"
@@ -90,7 +114,7 @@ export default function Dashboard() {
             />
           </Card>
         </Col>
-        <Col xs={24} sm={12} lg={6}>
+        <Col xs={24} sm={12} lg={6} style={{ padding: "8px" }}>
           <Card>
             <Statistic
               title="Total Expenses (Paid)"
@@ -99,7 +123,7 @@ export default function Dashboard() {
             />
           </Card>
         </Col>
-        <Col xs={24} sm={12} lg={6}>
+        <Col xs={24} sm={12} lg={6} style={{ padding: "8px" }}>
           <Card>
             <Statistic
               title="Total Expenses (Pending)"

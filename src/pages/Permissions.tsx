@@ -1,4 +1,14 @@
-import { Card, Table, Button, Space, Modal, Form, Input, message } from "antd";
+import {
+  Card,
+  Table,
+  Button,
+  Space,
+  Modal,
+  Form,
+  Input,
+  message,
+  Grid
+} from "antd";
 import { PlusOutlined, EditOutlined, DeleteOutlined } from "@ant-design/icons";
 import {
   useGetPermissionsQuery,
@@ -25,6 +35,7 @@ export default function Permissions() {
     null
   );
   const [form] = Form.useForm();
+  const screens = Grid.useBreakpoint();
 
   // 1. Fetch active authentication profiles
   const { data: profileData, isLoading: isProfileLoading } = useProfileQuery();
@@ -147,9 +158,9 @@ export default function Permissions() {
           {
             title: "Action",
             key: "action",
-            width: 180,
+            width: 280,
             render: (_: any, record: Permission) => (
-              <Space>
+              <Space wrap>
                 {hasPermission(userPermissions, Permission.PERMISSION_EDIT) && (
                   <Button
                     type="primary"
@@ -187,7 +198,9 @@ export default function Permissions() {
           marginBottom: "20px",
           display: "flex",
           justifyContent: "space-between",
-          alignItems: "center"
+          alignItems: "center",
+          gap: "12px",
+          flexWrap: "wrap"
         }}
       >
         <div>
@@ -214,15 +227,92 @@ export default function Permissions() {
         )}
       </div>
 
-      <Card styles={{ body: { padding: 0 } }}>
-        <Table
-          columns={columns}
-          dataSource={permissions}
-          loading={isProfileLoading || isAllPermsLoading || isRolePermsLoading}
-          rowKey="permission_id"
-          pagination={{ defaultPageSize: 10 }}
-        />
-      </Card>
+      {screens.md ? (
+        <Card styles={{ body: { padding: 0 } }}>
+          <Table
+            columns={columns}
+            dataSource={permissions}
+            loading={
+              isProfileLoading || isAllPermsLoading || isRolePermsLoading
+            }
+            rowKey="permission_id"
+            pagination={{ defaultPageSize: 10 }}
+          />
+        </Card>
+      ) : (
+        <div
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            gap: "12px"
+          }}
+        >
+          {permissions.map((record: Permission) => (
+            <Card key={record.permission_id} size="small">
+              <div
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "flex-start",
+                  marginBottom: "12px",
+                  gap: "12px"
+                }}
+              >
+                <div>
+                  <div
+                    style={{
+                      fontSize: "16px",
+                      fontWeight: 600,
+                      color: "#1890ff"
+                    }}
+                  >
+                    {record.permission_name}
+                  </div>
+                  <div style={{ color: "#8c8c8c", fontSize: "12px" }}>
+                    Permission ID: {record.permission_id}
+                  </div>
+                </div>
+              </div>
+
+              <div style={{ marginBottom: "12px" }}>
+                <strong>Description:</strong>{" "}
+                {record.permission_description || "-"}
+              </div>
+
+              {isAdmin && (
+                <Space wrap>
+                  {hasPermission(
+                    userPermissions,
+                    Permission.PERMISSION_EDIT
+                  ) && (
+                    <Button
+                      type="primary"
+                      size="small"
+                      icon={<EditOutlined />}
+                      onClick={() => handleEdit(record)}
+                    >
+                      Edit
+                    </Button>
+                  )}
+                  {hasPermission(
+                    userPermissions,
+                    Permission.PERMISSION_DELETE
+                  ) && (
+                    <Button
+                      danger
+                      size="small"
+                      icon={<DeleteOutlined />}
+                      onClick={() => handleDelete(record.permission_id)}
+                    >
+                      Delete
+                    </Button>
+                  )}
+                </Space>
+              )}
+            </Card>
+          ))}
+        </div>
+      )}
 
       <Modal
         title={editingPermission ? "Edit Permission" : "Add Permission"}

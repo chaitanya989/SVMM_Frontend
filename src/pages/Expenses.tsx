@@ -10,7 +10,10 @@ import {
   DatePicker,
   Select,
   message,
-  TablePaginationConfig
+  TablePaginationConfig,
+  Grid,
+  Pagination,
+  Tag
 } from "antd";
 const { TextArea } = Input;
 import {
@@ -73,6 +76,7 @@ export default function Expenses() {
     pageSize: 10,
     total: 0
   });
+  const screens = Grid.useBreakpoint();
 
   // RTK Query Hooks
   const {
@@ -234,7 +238,7 @@ export default function Expenses() {
   const handleBulkReview = (status: "Yes" | "No") => {
     Modal.confirm({
       title: `Review Confirmation`,
-      content: `Are you sure you want to mark all \${selectedRowKeys.length} selected records?`,
+      content: `Are you sure you want to mark all ${selectedRowKeys.length} selected records?`,
       okText: `Confirm`,
       cancelText: "Cancel",
       onOk: async () => {
@@ -250,7 +254,7 @@ export default function Expenses() {
             )
           );
           message.success(
-            `Successfully updated \${selectedRowKeys.length} records`
+            `Successfully updated ${selectedRowKeys.length} records`
           );
           setSelectedRowKeys([]);
         } catch (error: any) {
@@ -400,7 +404,7 @@ export default function Expenses() {
       key: "action",
       width: 240,
       render: (_: any, record: Expense) => (
-        <Space size="middle">
+        <Space size="middle" wrap>
           {(record.review_status === null || record.review_status === "no") && (
             <Button
               type="primary"
@@ -452,7 +456,9 @@ export default function Expenses() {
           marginBottom: "20px",
           display: "flex",
           justifyContent: "space-between",
-          alignItems: "center"
+          alignItems: "center",
+          gap: "12px",
+          flexWrap: "wrap"
         }}
       >
         <h1 style={{ margin: 0 }}>Expenses Management</h1>
@@ -478,13 +484,15 @@ export default function Expenses() {
             borderRadius: "4px",
             display: "flex",
             justifyContent: "space-between",
-            alignItems: "center"
+            alignItems: "center",
+            gap: "12px",
+            flexWrap: "wrap"
           }}
         >
           <span style={{ color: "#2f54eb", fontWeight: 500 }}>
             {selectedRowKeys.length} items checked for auditing
           </span>
-          <Space>
+          <Space wrap>
             <span>Mark Reviewed:</span>
             <Button
               type="primary"
@@ -506,17 +514,164 @@ export default function Expenses() {
         </div>
       )}
 
-      <Card styles={{ body: { padding: 0 } }}>
-        <Table
-          rowSelection={rowSelection}
-          columns={columns}
-          dataSource={expenses}
-          loading={isLoading || isFetching || isUpdating}
-          rowKey="expense_id"
-          pagination={pagination}
-          onChange={handleTableChange}
-        />
-      </Card>
+      {screens.md ? (
+        <Card styles={{ body: { padding: 0 } }}>
+          <Table
+            rowSelection={rowSelection}
+            columns={columns}
+            dataSource={expenses}
+            loading={isLoading || isFetching || isUpdating}
+            rowKey="expense_id"
+            pagination={pagination}
+            onChange={handleTableChange}
+          />
+        </Card>
+      ) : (
+        <div>
+          <div
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              gap: "12px"
+            }}
+          >
+            {expenses.map((record: Expense) => {
+              const reviewDisplayStatus =
+                record.review_status === null || record.review_status === "no"
+                  ? "No"
+                  : "Yes";
+
+              return (
+                <Card key={record.expense_id} size="small">
+                  <div
+                    style={{
+                      display: "flex",
+                      justifyContent: "space-between",
+                      alignItems: "flex-start",
+                      marginBottom: "12px",
+                      gap: "12px"
+                    }}
+                  >
+                    <div>
+                      <div style={{ fontSize: "16px", fontWeight: 600 }}>
+                        {getCategoryName(record.expense_category)}
+                      </div>
+                      <div style={{ color: "#8c8c8c", fontSize: "12px" }}>
+                        Expense ID: {record.expense_id}
+                      </div>
+                    </div>
+                    <Tag
+                      color={
+                        record.expense_status === "Paid"
+                          ? "green"
+                          : record.expense_status === "Pending"
+                            ? "orange"
+                            : "red"
+                      }
+                    >
+                      {record.expense_status || "-"}
+                    </Tag>
+                  </div>
+
+                  <div style={{ marginBottom: "8px" }}>
+                    <strong>Amount:</strong>{" "}
+                    <span style={{ color: "#f5222d", fontWeight: 600 }}>
+                      {new Intl.NumberFormat("en-IN", {
+                        style: "currency",
+                        currency: "INR"
+                      }).format(record.expense_amount)}
+                    </span>
+                  </div>
+                  <div style={{ marginBottom: "8px" }}>
+                    <strong>Date:</strong>{" "}
+                    {dayjs(record.expense_date).format("DD MMM YYYY")}
+                  </div>
+                  <div style={{ marginBottom: "8px" }}>
+                    <strong>Payment Method:</strong>{" "}
+                    {record.expence_payment_method || "-"}
+                  </div>
+                  <div style={{ marginBottom: "12px" }}>
+                    <strong>Reviewed:</strong>{" "}
+                    <Tag
+                      color={reviewDisplayStatus === "Yes" ? "green" : "red"}
+                    >
+                      {reviewDisplayStatus}
+                    </Tag>
+                  </div>
+
+                  <Space wrap>
+                    {(record.review_status === null ||
+                      record.review_status === "no") && (
+                      <Button
+                        type="primary"
+                        size="small"
+                        onClick={() => handleOpenReviewModal(record)}
+                      >
+                        Add Review
+                      </Button>
+                    )}
+                    {hasPermission(
+                      userPermissions,
+                      Permission.EXPENSE_VIEW
+                    ) && (
+                      <Button
+                        type="default"
+                        size="small"
+                        icon={<EyeOutlined />}
+                        onClick={() => handleOpenViewModal(record)}
+                      >
+                        View
+                      </Button>
+                    )}
+                    {hasPermission(
+                      userPermissions,
+                      Permission.EXPENSE_EDIT
+                    ) && (
+                      <Button
+                        type="default"
+                        size="small"
+                        icon={<EditOutlined />}
+                        onClick={() => handleOpenEditModal(record)}
+                      >
+                        Edit
+                      </Button>
+                    )}
+                    {hasPermission(
+                      userPermissions,
+                      Permission.EXPENSE_DELETE
+                    ) && (
+                      <Button
+                        danger
+                        size="small"
+                        icon={<DeleteOutlined />}
+                        onClick={() => handleDelete(record.expense_id)}
+                      >
+                        Delete
+                      </Button>
+                    )}
+                  </Space>
+                </Card>
+              );
+            })}
+          </div>
+
+          <Card style={{ marginTop: "16px" }}>
+            <div style={{ display: "flex", justifyContent: "center" }}>
+              <Pagination
+                current={pagination.current}
+                pageSize={pagination.pageSize}
+                total={pagination.total}
+                onChange={(nextPage) => {
+                  setPage(nextPage);
+                  setPagination((prev) => ({ ...prev, current: nextPage }));
+                }}
+                size="small"
+                showSizeChanger={false}
+              />
+            </div>
+          </Card>
+        </div>
+      )}
 
       <Modal
         title={

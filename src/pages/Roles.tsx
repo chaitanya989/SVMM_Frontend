@@ -10,7 +10,9 @@ import {
   Row,
   Col,
   message,
-  TablePaginationConfig
+  TablePaginationConfig,
+  Grid,
+  Pagination
 } from "antd";
 import {
   PlusOutlined,
@@ -56,6 +58,7 @@ export default function Roles() {
     pageSize: 10,
     total: 0
   });
+  const screens = Grid.useBreakpoint();
 
   // Core Data Queries
   const {
@@ -230,9 +233,9 @@ export default function Roles() {
     {
       title: "Action",
       key: "action",
-      width: 280,
+      width: 380,
       render: (_: any, record: Role) => (
-        <Space>
+        <Space wrap>
           {hasPermission(userPermissions, Permission.ROLE_EDIT) && (
             <Button
               type="primary"
@@ -275,7 +278,9 @@ export default function Roles() {
           marginBottom: "20px",
           display: "flex",
           justifyContent: "space-between",
-          alignItems: "center"
+          alignItems: "center",
+          gap: "12px",
+          flexWrap: "wrap"
         }}
       >
         <h1 style={{ margin: 0 }}>Roles</h1>
@@ -286,16 +291,101 @@ export default function Roles() {
         )}
       </div>
 
-      <Card styles={{ body: { padding: 0 } }}>
-        <Table
-          columns={columns}
-          dataSource={roles}
-          loading={isLoading || isFetching}
-          rowKey="role_id"
-          pagination={pagination}
-          onChange={handleTableChange}
-        />
-      </Card>
+      {screens.md ? (
+        <Card styles={{ body: { padding: 0 } }}>
+          <Table
+            columns={columns}
+            dataSource={roles}
+            loading={isLoading || isFetching}
+            rowKey="role_id"
+            pagination={pagination}
+            onChange={handleTableChange}
+          />
+        </Card>
+      ) : (
+        <div>
+          <div
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              gap: "12px"
+            }}
+          >
+            {roles.map((record: Role) => (
+              <Card key={record.role_id} size="small">
+                <div
+                  style={{
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "flex-start",
+                    marginBottom: "12px",
+                    gap: "12px"
+                  }}
+                >
+                  <div>
+                    <div style={{ fontSize: "16px", fontWeight: 600 }}>
+                      {record.role_name}
+                    </div>
+                    <div style={{ color: "#8c8c8c", fontSize: "12px" }}>
+                      Role ID: {record.role_id}
+                    </div>
+                  </div>
+                </div>
+
+                <div style={{ marginBottom: "12px" }}>
+                  <strong>Description:</strong> {record.role_description || "-"}
+                </div>
+
+                <Space wrap>
+                  {hasPermission(userPermissions, Permission.ROLE_EDIT) && (
+                    <Button
+                      type="primary"
+                      size="small"
+                      icon={<EditOutlined />}
+                      onClick={() => handleEdit(record)}
+                    >
+                      Edit
+                    </Button>
+                  )}
+                  {hasPermission(userPermissions, Permission.ROLE_EDIT) && (
+                    <Button
+                      type="dashed"
+                      size="small"
+                      icon={<SettingOutlined />}
+                      onClick={() => handleManagePermissions(record)}
+                    >
+                      Permissions
+                    </Button>
+                  )}
+                  {hasPermission(userPermissions, Permission.ROLE_DELETE) && (
+                    <Button
+                      danger
+                      size="small"
+                      icon={<DeleteOutlined />}
+                      onClick={() => handleDelete(record.role_id)}
+                    >
+                      Delete
+                    </Button>
+                  )}
+                </Space>
+              </Card>
+            ))}
+          </div>
+
+          <Card style={{ marginTop: "16px" }}>
+            <div style={{ display: "flex", justifyContent: "center" }}>
+              <Pagination
+                current={pagination.current}
+                pageSize={pagination.pageSize}
+                total={pagination.total}
+                onChange={(nextPage) => setPage(nextPage)}
+                size="small"
+                showSizeChanger={false}
+              />
+            </div>
+          </Card>
+        </div>
+      )}
 
       {/* ADD / EDIT ROLE MODAL */}
       <Modal
@@ -346,7 +436,7 @@ export default function Roles() {
             <Checkbox.Group style={{ width: "100%" }}>
               <Row gutter={[12, 12]}>
                 {allPermissions.map((perm: any) => (
-                  <Col span={12} key={perm.permission_id}>
+                  <Col xs={24} sm={12} key={perm.permission_id}>
                     <Card
                       size="small"
                       hoverable

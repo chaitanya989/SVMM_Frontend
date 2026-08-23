@@ -7,7 +7,8 @@ import {
   Form,
   Input,
   Select,
-  message
+  message,
+  Grid
 } from "antd";
 import { PlusOutlined, EditOutlined, DeleteOutlined } from "@ant-design/icons";
 import {
@@ -40,6 +41,7 @@ export default function SubCategories() {
   const [editingSubCategory, setEditingSubCategory] =
     useState<SubCategory | null>(null);
   const [form] = Form.useForm();
+  const screens = Grid.useBreakpoint();
 
   // Fetch subcategories for the table, and categories for the form dropdown selection
   const {
@@ -161,7 +163,7 @@ export default function SubCategories() {
       key: "action",
       width: 160,
       render: (_: any, record: SubCategory) => (
-        <Space>
+        <Space wrap>
           {hasPermission(userPermissions, Permission.SUBCATEGORY_EDIT) && (
             <Button
               type="primary"
@@ -194,7 +196,9 @@ export default function SubCategories() {
           marginBottom: "20px",
           display: "flex",
           justifyContent: "space-between",
-          alignItems: "center"
+          alignItems: "center",
+          gap: "12px",
+          flexWrap: "wrap"
         }}
       >
         <h1 style={{ margin: 0 }}>SubCategories</h1>
@@ -205,19 +209,91 @@ export default function SubCategories() {
         )}
       </div>
 
-      <Card styles={{ body: { padding: 0 } }}>
-        <Table
-          columns={columns}
-          dataSource={subcategories as any}
-          loading={isSubLoading}
-          rowKey="subcategory_id"
-          pagination={{
-            defaultPageSize: 10,
-            showSizeChanger: true,
-            pageSizeOptions: ["10", "20", "50"]
+      {screens.md ? (
+        <Card styles={{ body: { padding: 0 } }}>
+          <Table
+            columns={columns}
+            dataSource={subcategories as any}
+            loading={isSubLoading}
+            rowKey="subcategory_id"
+            pagination={{
+              defaultPageSize: 10,
+              showSizeChanger: true,
+              pageSizeOptions: ["10", "20", "50"]
+            }}
+          />
+        </Card>
+      ) : (
+        <div
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            gap: "12px"
           }}
-        />
-      </Card>
+        >
+          {(subcategories as SubCategory[]).map((record: SubCategory) => (
+            <Card key={record.subcategory_id} size="small">
+              <div
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "flex-start",
+                  marginBottom: "12px",
+                  gap: "12px"
+                }}
+              >
+                <div>
+                  <div style={{ fontSize: "16px", fontWeight: 600 }}>
+                    {record.subcategory_name}
+                  </div>
+                  <div style={{ color: "#8c8c8c", fontSize: "12px" }}>
+                    SubCategory ID: {record.subcategory_id}
+                  </div>
+                </div>
+              </div>
+
+              <div style={{ marginBottom: "8px" }}>
+                <strong>Parent Category:</strong>{" "}
+                {record.category_name || `ID: ${record.category_id}`}
+              </div>
+
+              <div style={{ marginBottom: "12px" }}>
+                <strong>Description:</strong>{" "}
+                {record.subcategory_description || "-"}
+              </div>
+
+              <Space wrap>
+                {hasPermission(
+                  userPermissions,
+                  Permission.SUBCATEGORY_EDIT
+                ) && (
+                  <Button
+                    type="primary"
+                    size="small"
+                    icon={<EditOutlined />}
+                    onClick={() => handleEdit(record)}
+                  >
+                    Edit
+                  </Button>
+                )}
+                {hasPermission(
+                  userPermissions,
+                  Permission.SUBCATEGORY_DELETE
+                ) && (
+                  <Button
+                    danger
+                    size="small"
+                    icon={<DeleteOutlined />}
+                    onClick={() => handleDelete(record.subcategory_id)}
+                  >
+                    Delete
+                  </Button>
+                )}
+              </Space>
+            </Card>
+          ))}
+        </div>
+      )}
 
       <Modal
         title={editingSubCategory ? "Edit SubCategory" : "Add SubCategory"}
